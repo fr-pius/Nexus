@@ -349,6 +349,13 @@ function obterListaChegadasInterno_(mes) {
   const cabecalhoSolicitacoes =
     dadosSolicitacoes[0];
 
+  // Identifica as colunas de data uma única vez por consulta.
+  // A união reproduz o comportamento anterior, que examinava as
+  // duas abas para cada comando virtual encontrado.
+  const colunasData = obterIndicesColunasDataNexus_([
+    cabecalhoCadastro,
+    cabecalhoSolicitacoes
+  ]);
 
   const colCadastro =
     localizarColunas(
@@ -492,7 +499,8 @@ function obterListaChegadasInterno_(mes) {
       const registro =
         criarRegistroAtualizado(
           dadosCadastro[i],
-          indiceStatusCadastro
+          indiceStatusCadastro,
+          colunasData
         );
 
 
@@ -655,7 +663,8 @@ function obterListaChegadasInterno_(mes) {
       const registroSolicitacao =
         criarRegistroAtualizado(
           dadosSolicitacoes[i],
-          indiceStatusSolicitacao
+          indiceStatusSolicitacao,
+          colunasData
         );
 
 
@@ -721,7 +730,8 @@ function obterListaChegadasInterno_(mes) {
         const registroCadastro =
           criarRegistroAtualizado(
             dadosCadastro[j],
-            indiceStatusCadastro
+            indiceStatusCadastro,
+            colunasData
           );
 
 
@@ -935,7 +945,8 @@ function obterListaChegadas(mes) {
 
 function criarRegistroAtualizado(
   linhaOriginal,
-  indiceStatus
+  indiceStatus,
+  colunasData
 ) {
 
   if (
@@ -1080,10 +1091,9 @@ function criarRegistroAtualizado(
     // DETERMINA SE A COLUNA ALVO É UMA DATA
     // ========================================================
 
-    const colunaEhData =
-      verificarSeColunaEhData(
-        indiceColuna
-      );
+    const colunaEhData = colunasData instanceof Set
+      ? colunasData.has(indiceColuna)
+      : verificarSeColunaEhData(indiceColuna);
 
 
     if (colunaEhData) {
@@ -1149,6 +1159,25 @@ function criarRegistroAtualizado(
 // ============================================================
 // VERIFICA SE UMA COLUNA É UMA COLUNA DE DATA
 // ============================================================
+
+// Prepara, a partir dos cabeçalhos já disponíveis, os índices das
+// colunas que representam datas em qualquer uma das abas.
+function obterIndicesColunasDataNexus_(cabecalhosAbas) {
+  const indices = new Set();
+  const chegada = campo("Previsão de Chegada");
+  const partida = campo("Previsão de Partida");
+
+  (cabecalhosAbas || []).forEach(function(cabecalho) {
+    (cabecalho || []).forEach(function(titulo, indice) {
+      const tituloNormalizado = campo(titulo || "");
+      if (tituloNormalizado === chegada || tituloNormalizado === partida) {
+        indices.add(indice);
+      }
+    });
+  });
+
+  return indices;
+}
 
 function verificarSeColunaEhData(
   indiceColuna
@@ -2582,6 +2611,20 @@ function obterSolicitacoesPendentesNexus() {
   ];
   const pendentes = [];
 
+  // Lê somente os cabeçalhos das duas abas para preparar o conjunto
+  // de colunas de data. Evita reler todos os registros a cada comando.
+  const cabecalhosData = nomesAbas.map(function(nomeAba) {
+    const aba = planilha.getSheetByName(nomeAba);
+    if (!aba) {
+      throw new Error('A aba "' + nomeAba + '" não foi encontrada.');
+    }
+    const ultimaColuna = aba.getLastColumn();
+    return ultimaColuna > 0
+      ? aba.getRange(1, 1, 1, ultimaColuna).getValues()[0]
+      : [];
+  });
+  const colunasData = obterIndicesColunasDataNexus_(cabecalhosData);
+
   nomesAbas.forEach(function(nomeAba) {
     const aba = planilha.getSheetByName(nomeAba);
     if (!aba) {
@@ -2617,7 +2660,7 @@ function obterSolicitacoesPendentesNexus() {
       }
 
       // Aplicam-se os comandos virtuais apenas à cópia lida pelo Nexus.
-      const registro = criarRegistroAtualizado(linhaOriginal, indiceStatus);
+      const registro = criarRegistroAtualizado(linhaOriginal, indiceStatus, colunasData);
       if (!registro) continue;
 
       const campos = [];

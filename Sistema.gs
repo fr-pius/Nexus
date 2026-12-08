@@ -470,6 +470,9 @@ function obterListaChegadasInterno_(mes) {
   // ==========================================================
 
   const lista = [];
+  const mesesSolicitados = new Set(
+    (Array.isArray(mes) ? mes : [mes]).map(Number)
+  );
 
 
 
@@ -561,9 +564,7 @@ function obterListaChegadasInterno_(mes) {
       // FILTRO DO MÊS
       // ======================================================
 
-      if (
-        chegada.getMonth() + 1 !== mes
-      ) {
+      if (!mesesSolicitados.has(chegada.getMonth() + 1)) {
 
         continue;
 
@@ -636,6 +637,28 @@ function obterListaChegadasInterno_(mes) {
   }
 
 
+
+  // Indexa os cadastros uma única vez. A busca anterior percorria
+  // toda a aba de cadastro para cada solicitação confirmada.
+  const cadastroPorCPF = new Map();
+  if (indiceCPFCadastro !== undefined) {
+    for (let j = 1; j < dadosCadastro.length; j++) {
+      const registroCadastro = criarRegistroAtualizado(
+        dadosCadastro[j],
+        indiceStatusCadastro,
+        colunasData
+      );
+      if (!registroCadastro) continue;
+
+      const cpfCadastro = String(
+        registroCadastro.linha[indiceCPFCadastro] ?? ""
+      ).trim();
+
+      if (cpfCadastro && !cadastroPorCPF.has(cpfCadastro)) {
+        cadastroPorCPF.set(cpfCadastro, registroCadastro);
+      }
+    }
+  }
 
   // ==========================================================
   // 2. HOSPEDAGENS POSTERIORES
@@ -717,54 +740,9 @@ function obterListaChegadasInterno_(mes) {
       // PROCURA O CPF NO CADASTRO
       // ======================================================
 
-      let cadastro = null;
-
-
-      for (
-        let j = 1;
-        j < dadosCadastro.length;
-        j++
-      ) {
-
-
-        const registroCadastro =
-          criarRegistroAtualizado(
-            dadosCadastro[j],
-            indiceStatusCadastro,
-            colunasData
-          );
-
-
-        if (!registroCadastro) {
-          continue;
-        }
-
-
-        const linhaCadastro =
-          registroCadastro.linha;
-
-
-        const cpfCadastro =
-          String(
-            linhaCadastro[
-              indiceCPFCadastro
-            ] ?? ""
-          ).trim();
-
-
-        if (
-          cpf &&
-          cpfCadastro === cpf
-          ) {
-
-          cadastro =
-            registroCadastro;
-
-          break;
-
-        }
-
-      }
+      const cadastro = cpf
+        ? (cadastroPorCPF.get(cpf) || null)
+        : null;
 
 
 
@@ -793,9 +771,7 @@ function obterListaChegadasInterno_(mes) {
       // FILTRO DO MÊS
       // ======================================================
 
-      if (
-        chegada.getMonth() + 1 !== mes
-      ) {
+      if (!mesesSolicitados.has(chegada.getMonth() + 1)) {
 
         continue;
 
@@ -2027,11 +2003,8 @@ function consultarChegadasPeloAlce(meses) {
 
   const mesesUnicos = Array.from(new Set(listaMeses));
 
-  let lista = [];
-
-  mesesUnicos.forEach(function(mes) {
-    lista = lista.concat(obterListaChegadasInterno_(mes));
-  });
+  // Uma única leitura das duas abas atende a todos os meses escolhidos.
+  const lista = obterListaChegadasInterno_(mesesUnicos);
 
   lista.sort(function(a, b) {
     return a.chegada - b.chegada;

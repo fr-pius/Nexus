@@ -2584,27 +2584,30 @@ function obterSolicitacoesPendentesNexus() {
   ];
   const pendentes = [];
 
-  // Lê somente os cabeçalhos das duas abas para preparar o conjunto
-  // de colunas de data. Evita reler todos os registros a cada comando.
-  const cabecalhosData = nomesAbas.map(function(nomeAba) {
+  // Carrega cada aba uma única vez e reutiliza os dados tanto para
+  // identificar colunas de data quanto para montar a lista pendente.
+  const dadosAbas = nomesAbas.map(function(nomeAba) {
     const aba = planilha.getSheetByName(nomeAba);
     if (!aba) {
       throw new Error('A aba "' + nomeAba + '" não foi encontrada.');
     }
-    const ultimaColuna = aba.getLastColumn();
-    return ultimaColuna > 0
-      ? aba.getRange(1, 1, 1, ultimaColuna).getValues()[0]
-      : [];
+    return {
+      nomeAba: nomeAba,
+      aba: aba,
+      dados: aba.getDataRange().getValues()
+    };
   });
-  const colunasData = obterIndicesColunasDataNexus_(cabecalhosData);
 
-  nomesAbas.forEach(function(nomeAba) {
-    const aba = planilha.getSheetByName(nomeAba);
-    if (!aba) {
-      throw new Error('A aba "' + nomeAba + '" não foi encontrada.');
-    }
+  const colunasData = obterIndicesColunasDataNexus_(
+    dadosAbas.map(function(item) {
+      return item.dados && item.dados.length ? item.dados[0] : [];
+    })
+  );
 
-    const dados = aba.getDataRange().getValues();
+  dadosAbas.forEach(function(itemAba) {
+    const nomeAba = itemAba.nomeAba;
+    const aba = itemAba.aba;
+    const dados = itemAba.dados;
     if (!dados || dados.length < 2) return;
 
     const cabecalho = dados[0];

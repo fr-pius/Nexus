@@ -1191,31 +1191,20 @@ function verificarSeColunaEhData(
     }
 
 
-    const dados =
-      aba
-        .getDataRange()
-        .getValues();
-
+    const ultimaColuna = aba.getLastColumn();
 
     if (
-      dados.length === 0 ||
-      indiceColuna >= dados[0].length
+      indiceColuna < 0 ||
+      indiceColuna >= ultimaColuna
     ) {
-
       continue;
-
     }
 
-
-    const cabecalho =
-      dados[0];
-
-
-    const titulo =
-      String(
-        cabecalho[indiceColuna] ?? ""
-      )
-      .trim();
+    // A verificação depende apenas do cabeçalho desta coluna.
+    // Não há motivo para carregar todas as linhas da aba.
+    const titulo = String(
+      aba.getRange(1, indiceColuna + 1).getValue() ?? ""
+    ).trim();
 
 
     const tituloNormalizado =

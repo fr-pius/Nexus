@@ -2898,28 +2898,28 @@ function obterAbaQuartosNexus_() {
     aba = ss.insertSheet("Hóspedes Atuais");
   }
 
+  const ultimaLinha = aba.getLastRow();
   const primeiraLinha = aba.getRange(1, 1, 1, NEXUS_QUARTOS_CABECALHO.length)
     .getDisplayValues()[0];
   const cabecalhoVazio = primeiraLinha.every(v => !String(v || "").trim());
 
-  if (cabecalhoVazio) {
+  if (ultimaLinha < 2) {
+    // A aba está sem registros: podemos padronizar ou substituir
+    // cabeçalhos antigos sem risco de apagar dados de hóspedes.
     aba.getRange(1, 1, 1, NEXUS_QUARTOS_CABECALHO.length)
       .setValues([NEXUS_QUARTOS_CABECALHO]);
     aba.setFrozenRows(1);
   } else {
-    const esperado = NEXUS_QUARTOS_CABECALHO;
-    const compativel = esperado.every((nome, i) =>
+    const compativel = NEXUS_QUARTOS_CABECALHO.every((nome, i) =>
       String(primeiraLinha[i] || "").trim() === nome
     );
     if (!compativel) {
       throw new Error(
-        'A estrutura da aba "Hóspedes Atuais" não corresponde ao formato esperado. ' +
-        "Para evitar sobrescrever dados, a aba não foi alterada."
+        'A aba "Hóspedes Atuais" já contém registros com uma estrutura diferente. ' +
+        "Para preservar esses dados, o Nexus não alterou seus cabeçalhos."
       );
     }
   }
-
-  const ultimaLinha = aba.getLastRow();
   if (ultimaLinha < 2) {
     const celas = [];
     for (let n = 1; n <= 6; n++) {

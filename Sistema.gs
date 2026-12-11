@@ -1767,8 +1767,9 @@ function doGet(e) {
 
     if (!acao) {
 
-      return HtmlService
-        .createHtmlOutputFromFile("Alce2")
+      const template = HtmlService.createTemplateFromFile("Alce2");
+      template.administradorNexus = emailNexus_() === NEXUS_ADMIN_EMAIL;
+      return template.evaluate()
         .setTitle("ALCE — Nexus")
         .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 
@@ -2741,10 +2742,78 @@ function atualizarStatusSolicitacaoNexus(assinatura, novoStatus) {
  * A identidade vem exclusivamente da sessão Google no servidor.
  * O sufixo "_" impede a chamada direta pelo cliente via google.script.run.
  */
+const NEXUS_ADMIN_EMAIL = "hospedaria@mosteirodasantacruz.org.br";
+const NEXUS_OPERACOES_PERMISSAO = [
+  "consultar_chegadas",
+  "consultar_solicitacoes",
+  "atualizar_status"
+];
+
+function emailNexus_() {
+  return String(Session.getActiveUser().getEmail() || "").trim().toLowerCase();
+}
+
+function exigirAdminNexus_() {
+  const email = emailNexus_();
+  if (!email || email !== NEXUS_ADMIN_EMAIL) {
+    throw new Error("Acesso negado. Somente a Hospedaria pode administrar as permissões do Nexus.");
+  }
+  return email;
+}
+
+function obterAbaPermissoesNexus_() {
+  const ss = SpreadsheetApp.openById("1tT8PRv3VBEjL7Jp_1dUcDPqQ3BtdplYLigG3bT2DZL8");
+  const aba = ss.getSheetByName("Permissoes");
+  if (!aba) throw new Error("A aba Permissoes não foi encontrada.");
+  return aba;
+}
+
+function listarPermissoesNexus() {
+  exigirAdminNexus_();
+  const aba = obterAbaPermissoesNexus_();
+  const ultimaColuna = aba.getLastColumn();
+  const ultimaLinha = aba.getLastRow();
+  const cabecalhos = ultimaColuna ? aba.getRange(1,1,1,ultimaColuna).getDisplayValues()[0] : [];
+  return NEXUS_OPERACOES_PERMISSAO.map(operacao => {
+    const idx = cabecalhos.findIndex(h => String(h || "").trim() === operacao);
+    const emails = idx < 0 || ultimaLinha < 2 ? [] :
+      aba.getRange(2,idx+1,ultimaLinha-1,1).getDisplayValues()
+        .map(r => String(r[0] || "").trim().toLowerCase()).filter(Boolean);
+    return {operacao:operacao,emails:emails};
+  });
+}
+
+function salvarPermissaoNexus(operacao, emailInformado, autorizado) {
+  exigirAdminNexus_();
+  const op = String(operacao || "").trim();
+  const email = String(emailInformado || "").trim().toLowerCase();
+  if (!NEXUS_OPERACOES_PERMISSAO.includes(op)) throw new Error("Operação inválida.");
+  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) throw new Error("Informe um e-mail válido.");
+  if (email === NEXUS_ADMIN_EMAIL && autorizado !== true) throw new Error("A permissão da Hospedaria não pode ser removida.");
+  const aba = obterAbaPermissoesNexus_();
+  const cabecalhos = aba.getRange(1,1,1,aba.getLastColumn()).getDisplayValues()[0];
+  const idx = cabecalhos.findIndex(h => String(h || "").trim() === op);
+  if (idx < 0) throw new Error("A coluna da operação não existe na aba Permissoes.");
+  const ultima = Math.max(aba.getLastRow(),2);
+  const valores = aba.getRange(2,idx+1,ultima-1,1).getDisplayValues().map(r=>String(r[0]||"").trim().toLowerCase());
+  const pos = valores.indexOf(email);
+  if (autorizado === true && pos < 0) {
+    const vazio = valores.findIndex(v=>!v);
+    const linha = vazio >= 0 ? vazio+2 : aba.getLastRow()+1;
+    aba.getRange(linha,idx+1).setValue(email);
+  } else if (autorizado !== true && pos >= 0) {
+    aba.getRange(pos+2,idx+1).clearContent();
+  }
+  SpreadsheetApp.flush();
+  return {ok:true};
+}
+
 function exigirPermissaoNexus_(operacao) {
   const email = String(
     Session.getActiveUser().getEmail() || ""
   ).trim().toLowerCase();
+
+  if (email === NEXUS_ADMIN_EMAIL) return email;
 
   if (!email) {
     throw new Error(

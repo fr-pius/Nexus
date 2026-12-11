@@ -2779,6 +2779,7 @@ function listarPermissoesNexus() {
     const emails = idx < 0 || ultimaLinha < 2 ? [] :
       aba.getRange(2,idx+1,ultimaLinha-1,1).getDisplayValues()
         .map(r => String(r[0] || "").trim().toLowerCase()).filter(Boolean);
+    if (!emails.includes(NEXUS_ADMIN_EMAIL)) emails.unshift(NEXUS_ADMIN_EMAIL);
     return {operacao:operacao,emails:emails};
   });
 }

@@ -737,6 +737,41 @@
     .admin-form{display:flex;gap:8px;max-width:520px}.admin-form input{flex:1;min-width:0;padding:9px;border:1px solid #c8c0b2;border-radius:4px;font:13px system-ui,sans-serif}
     .admin-form button{width:auto;padding:9px 14px;background:#1d3048;color:#fff;border:0;border-radius:4px;font:12px system-ui,sans-serif;cursor:pointer}
     .admin-msg{min-height:18px;margin-top:8px;color:#6d675e;font:12px system-ui,sans-serif}
+  
+    /* QUARTOS */
+    .quartos-painel{padding:24px;background:#fffdf8;border:1px solid #d4c8ad;border-radius:4px;box-shadow:0 5px 20px rgba(27,38,52,.06)}
+    .quartos-topo{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+    .quartos-topo h2{margin:0;color:#1d3048;font-size:24px;font-weight:normal}
+    .quartos-visoes{display:flex;gap:6px;flex-wrap:wrap}
+    .quartos-visoes button,.quarto-atualizar{width:auto;padding:9px 14px;border:1px solid #d4c8ad;border-radius:4px;background:#fff;color:#344256;font:13px system-ui,sans-serif;cursor:pointer}
+    .quartos-visoes button.ativa{background:#1d3048;border-color:#1d3048;color:#fff}
+    .quartos-indicadores{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 20px}
+    .quartos-indicador{padding:14px;border:1px solid #e2d9c8;border-radius:4px;background:#faf7f0}
+    .quartos-indicador strong{display:block;color:#1d3048;font:26px Georgia,serif}
+    .quartos-indicador span{color:#6d675e;font:12px system-ui,sans-serif}
+    .quartos-lista{display:grid;grid-template-columns:repeat(auto-fit,minmax(245px,1fr));gap:12px}
+    .cela-card{padding:15px;border:1px solid #ddd3c1;border-left:4px solid #9a9a8d;border-radius:4px;background:#fff}
+    .cela-card.ocupada{border-left-color:#a65b50}
+    .cela-card.livre-arrumada{border-left-color:#66866a}
+    .cela-card.livre-pendente{border-left-color:#bd9344}
+    .cela-cabecalho{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+    .cela-cabecalho h3{margin:0;color:#1d3048;font:18px Georgia,serif}
+    .cela-status{padding:4px 8px;border-radius:12px;background:#f0ede6;color:#555;font:11px system-ui,sans-serif}
+    .cela-card.ocupada .cela-status{background:#f5e8e5;color:#8a4037}
+    .cela-card.livre-arrumada .cela-status{background:#e8f0e7;color:#426a48}
+    .cela-detalhes{min-height:48px;color:#5f5b53;font:13px/1.5 system-ui,sans-serif}
+    .cela-edicao{display:grid;gap:8px;margin-top:12px;padding-top:11px;border-top:1px solid #eee7db}
+    .cela-edicao label{display:grid;gap:4px;color:#5d584f;font:12px system-ui,sans-serif}
+    .cela-edicao input,.cela-edicao select{width:100%;min-width:0;padding:8px;border:1px solid #d3cbbb;border-radius:4px;background:#fff;font:13px system-ui,sans-serif}
+    .cela-edicao button{width:auto;padding:8px 12px;border:0;border-radius:4px;background:#1d3048;color:#fff;font:12px system-ui,sans-serif;cursor:pointer}
+    .cela-edicao button:disabled{opacity:.55;cursor:wait}
+    .cela-nome-editar{display:flex;gap:6px;margin-top:8px}
+    .cela-nome-editar input{flex:1;min-width:0;padding:7px;border:1px solid #d3cbbb;border-radius:4px;font:12px system-ui,sans-serif}
+    .quartos-mensagem{min-height:20px;margin:12px 0;color:#6d675e;font:12px system-ui,sans-serif}
+    .quartos-mensagem.erro{color:#9b3f36}
+    .quartos-somente-leitura{margin:8px 0;color:#777064;font:12px/1.5 system-ui,sans-serif}
+    @media(max-width:600px){.quartos-painel{padding:17px}.quartos-indicadores{grid-template-columns:1fr}.quartos-indicador{display:flex;align-items:center;justify-content:space-between}.quartos-indicador strong{font-size:22px}}
+
   </style>
 
 </head>
@@ -904,8 +939,23 @@
     </section>
 
     <section id="abaQuartos" class="conteudo-aba">
-      <section class="painel painel-quartos">
-        <h2>Quartos</h2>
+      <section class="quartos-painel">
+        <div class="quartos-topo">
+          <h2>Quartos</h2>
+          <div class="quartos-visoes" role="group" aria-label="Visão das celas">
+            <button type="button" class="ativa" data-visao="Global" onclick="mudarVisaoQuartos('Global')">Global</button>
+            <button type="button" data-visao="Hospedaria" onclick="mudarVisaoQuartos('Hospedaria')">Hospedaria</button>
+            <button type="button" data-visao="Clausura" onclick="mudarVisaoQuartos('Clausura')">Clausura</button>
+          </div>
+          <button type="button" class="quarto-atualizar" onclick="carregarQuartosNexus()">Atualizar</button>
+        </div>
+        <div class="quartos-indicadores" id="quartosIndicadores">
+          <div class="quartos-indicador"><strong>—</strong><span>Celas ocupadas</span></div>
+          <div class="quartos-indicador"><strong>—</strong><span>Celas disponíveis</span></div>
+          <div class="quartos-indicador"><strong>—</strong><span>Disponíveis e arrumadas</span></div>
+        </div>
+        <div id="quartosAviso" class="quartos-mensagem" aria-live="polite">Carregando celas…</div>
+        <div id="quartosLista" class="quartos-lista"></div>
       </section>
     </section>
 
@@ -1493,7 +1543,246 @@ function enviarFeedback() {
     .registrarFeedback(comentario);
 }
 
+
+    // ============================================================
+    // QUARTOS — INTERFACE
+    // ============================================================
+    const administradorQuartos = <?!= JSON.stringify(administradorNexus) ?>;
+    let dadosQuartosNexus = [];
+    let visaoQuartosNexus = "Global";
+    let quartosCarregados = false;
+
+    function carregarQuartosNexus() {
+      const aviso = document.getElementById("quartosAviso");
+      if (!aviso) return;
+      aviso.className = "quartos-mensagem";
+      aviso.textContent = "Consultando as celas…";
+      google.script.run
+        .withSuccessHandler(function(dados) {
+          dadosQuartosNexus = Array.isArray(dados) ? dados : [];
+          quartosCarregados = true;
+          renderizarQuartosNexus();
+          aviso.textContent = "";
+        })
+        .withFailureHandler(function(erro) {
+          aviso.className = "quartos-mensagem erro";
+          aviso.textContent = "Não foi possível carregar as celas: " + erro.message;
+        })
+        .obterQuartosNexus();
+    }
+
+    function mudarVisaoQuartos(visao) {
+      visaoQuartosNexus = visao;
+      document.querySelectorAll(".quartos-visoes button").forEach(function(botao) {
+        botao.classList.toggle("ativa", botao.dataset.visao === visao);
+      });
+      renderizarQuartosNexus();
+    }
+
+    function renderizarQuartosNexus() {
+      const lista = document.getElementById("quartosLista");
+      const indicadores = document.getElementById("quartosIndicadores");
+      if (!lista || !indicadores) return;
+
+      const ocupadas = dadosQuartosNexus.filter(c => !!c.ocupante).length;
+      const livres = dadosQuartosNexus.length - ocupadas;
+      const arrumadas = dadosQuartosNexus.filter(c => !c.ocupante && c.arrumada).length;
+      indicadores.innerHTML = "";
+      [
+        [ocupadas, "Celas ocupadas"],
+        [livres, "Celas disponíveis"],
+        [arrumadas, "Disponíveis e arrumadas"]
+      ].forEach(function(item) {
+        const bloco = document.createElement("div");
+        bloco.className = "quartos-indicador";
+        const numero = document.createElement("strong");
+        numero.textContent = item[0];
+        const rotulo = document.createElement("span");
+        rotulo.textContent = item[1];
+        bloco.appendChild(numero);
+        bloco.appendChild(rotulo);
+        indicadores.appendChild(bloco);
+      });
+
+      const filtradas = visaoQuartosNexus === "Global"
+        ? dadosQuartosNexus
+        : dadosQuartosNexus.filter(c => c.area === visaoQuartosNexus);
+      lista.innerHTML = "";
+      filtradas.forEach(function(cela) {
+        lista.appendChild(criarCartaoCelaNexus(cela));
+      });
+      if (!filtradas.length) {
+        const vazio = document.createElement("p");
+        vazio.textContent = "Nenhuma cela cadastrada nesta área.";
+        lista.appendChild(vazio);
+      }
+    }
+
+    function criarCartaoCelaNexus(cela) {
+      const ocupada = !!cela.ocupante;
+      const classe = ocupada ? "ocupada" : cela.arrumada ? "livre-arrumada" : "livre-pendente";
+      const cartao = document.createElement("article");
+      cartao.className = "cela-card " + classe;
+
+      const cabecalho = document.createElement("div");
+      cabecalho.className = "cela-cabecalho";
+      const titulo = document.createElement("h3");
+      titulo.textContent = (cela.area === "Hospedaria" ? "Hospedaria · " : "Clausura · ") + cela.cela;
+      const status = document.createElement("span");
+      status.className = "cela-status";
+      status.textContent = ocupada ? "Ocupada" : "Livre";
+      cabecalho.appendChild(titulo);
+      cabecalho.appendChild(status);
+      cartao.appendChild(cabecalho);
+
+      const detalhes = document.createElement("div");
+      detalhes.className = "cela-detalhes";
+      if (ocupada) {
+        detalhes.textContent = "Hóspede: " + cela.ocupante + " · Saída prevista: " + formatarDataQuartos(cela.partida);
+      } else {
+        detalhes.textContent = cela.arrumada ? "Arrumação: concluída." : "Arrumação: pendente.";
+      }
+      cartao.appendChild(detalhes);
+
+      if (!administradorQuartos) {
+        if (!ocupada && !cela.arrumada) {
+          const pendente = document.createElement("div");
+          pendente.className = "quartos-somente-leitura";
+          pendente.textContent = "Aguardando arrumação.";
+          cartao.appendChild(pendente);
+        }
+        return cartao;
+      }
+
+      const edicao = document.createElement("div");
+      edicao.className = "cela-edicao";
+
+      const labelEstado = document.createElement("label");
+      labelEstado.textContent = "Situação";
+      const seletor = document.createElement("select");
+      seletor.innerHTML = '<option value="livre">Livre</option><option value="ocupada">Ocupada</option>';
+      seletor.value = ocupada ? "ocupada" : "livre";
+      labelEstado.appendChild(seletor);
+      edicao.appendChild(labelEstado);
+
+      const nomeLabel = document.createElement("label");
+      nomeLabel.textContent = "Hóspede";
+      const nome = document.createElement("input");
+      nome.type = "text";
+      nome.maxLength = 160;
+      nome.placeholder = "Nome do hóspede";
+      nome.value = cela.ocupante || "";
+      nomeLabel.appendChild(nome);
+      edicao.appendChild(nomeLabel);
+
+      const partidaLabel = document.createElement("label");
+      partidaLabel.textContent = "Previsão de saída";
+      const partida = document.createElement("input");
+      partida.type = "date";
+      partida.value = cela.partida ? String(cela.partida).slice(0,10) : "";
+      partidaLabel.appendChild(partida);
+      edicao.appendChild(partidaLabel);
+
+      const arrumadaLabel = document.createElement("label");
+      const arrumada = document.createElement("input");
+      arrumada.type = "checkbox";
+      arrumada.checked = !ocupada && cela.arrumada;
+      arrumadaLabel.style.display = "flex";
+      arrumadaLabel.style.alignItems = "center";
+      arrumadaLabel.style.gap = "7px";
+      arrumadaLabel.appendChild(arrumada);
+      arrumadaLabel.appendChild(document.createTextNode("Cela arrumada"));
+      edicao.appendChild(arrumadaLabel);
+
+      function atualizarCampos() {
+        const estaOcupada = seletor.value === "ocupada";
+        nomeLabel.style.display = estaOcupada ? "grid" : "none";
+        partidaLabel.style.display = estaOcupada ? "grid" : "none";
+        arrumadaLabel.style.display = estaOcupada ? "none" : "flex";
+      }
+      seletor.addEventListener("change", atualizarCampos);
+      atualizarCampos();
+
+      const salvar = document.createElement("button");
+      salvar.type = "button";
+      salvar.textContent = "Salvar alterações";
+      salvar.addEventListener("click", function() {
+        const estaOcupada = seletor.value === "ocupada";
+        if (estaOcupada && (!nome.value.trim() || !partida.value)) {
+          const aviso = document.getElementById("quartosAviso");
+          aviso.className = "quartos-mensagem erro";
+          aviso.textContent = "Para ocupar a cela, informe o hóspede e a previsão de saída.";
+          return;
+        }
+        salvar.disabled = true;
+        const aviso = document.getElementById("quartosAviso");
+        aviso.className = "quartos-mensagem";
+        aviso.textContent = "Salvando alterações…";
+        google.script.run
+          .withSuccessHandler(function() {
+            aviso.textContent = "Cela atualizada.";
+            carregarQuartosNexus();
+          })
+          .withFailureHandler(function(erro) {
+            salvar.disabled = false;
+            aviso.className = "quartos-mensagem erro";
+            aviso.textContent = "Não foi possível salvar: " + erro.message;
+          })
+          .salvarCelaNexus({
+            area: cela.area,
+            cela: cela.cela,
+            ocupada: estaOcupada,
+            ocupante: nome.value.trim(),
+            partida: partida.value,
+            arrumada: arrumada.checked
+          });
+      });
+      edicao.appendChild(salvar);
+      cartao.appendChild(edicao);
+
+      if (cela.area === "Clausura") {
+        const renomear = document.createElement("div");
+        renomear.className = "cela-nome-editar";
+        const campoNome = document.createElement("input");
+        campoNome.type = "text";
+        campoNome.maxLength = 60;
+        campoNome.value = cela.cela;
+        campoNome.setAttribute("aria-label", "Nome da cela");
+        const botaoNome = document.createElement("button");
+        botaoNome.type = "button";
+        botaoNome.textContent = "Renomear";
+        botaoNome.addEventListener("click", function() {
+          const novo = campoNome.value.trim();
+          if (!novo || novo === cela.cela) return;
+          botaoNome.disabled = true;
+          google.script.run
+            .withSuccessHandler(function() {
+              carregarQuartosNexus();
+            })
+            .withFailureHandler(function(erro) {
+              botaoNome.disabled = false;
+              const aviso = document.getElementById("quartosAviso");
+              aviso.className = "quartos-mensagem erro";
+              aviso.textContent = "Não foi possível renomear: " + erro.message;
+            })
+            .renomearCelaClausuraNexus(cela.cela, novo);
+        });
+        renomear.appendChild(campoNome);
+        renomear.appendChild(botaoNome);
+        cartao.appendChild(renomear);
+      }
+      return cartao;
+    }
+
+    function formatarDataQuartos(valor) {
+      if (!valor) return "Não informada";
+      const data = new Date(valor);
+      if (isNaN(data.getTime())) return "Não informada";
+      return data.toLocaleDateString("pt-BR", {timeZone:"UTC"});
+    }
+
     function alternarAbaNexus(nome) {
+      if (nome === "quartos" && !quartosCarregados) carregarQuartosNexus();
       const permitidas = ["inicio", "quartos"<? if (administradorNexus) { ?>, "permissoes"<? } ?>];
       if (!permitidas.includes(nome)) return;
       document.querySelectorAll(".conteudo-aba").forEach(el => el.classList.remove("ativa"));

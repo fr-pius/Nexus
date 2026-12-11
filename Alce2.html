@@ -718,6 +718,14 @@
     }
 
 
+    .menu-superior{display:flex;align-items:center;gap:8px;margin:0 0 22px;padding:0 0 10px;border-bottom:1px solid #d4c8ad}
+    .aba-nexus{width:auto;min-width:110px;padding:10px 20px;border:1px solid transparent;border-radius:4px;background:transparent;color:#465367;font:15px Georgia,serif;cursor:pointer}
+    .aba-nexus:hover{background:#e9e2d4;color:#1d3048}
+    .aba-nexus.ativa{background:#1d3048;border-color:#1d3048;color:#fff}
+    .conteudo-aba{display:none}
+    .conteudo-aba.ativa{display:block}
+    .painel-quartos{min-height:180px}
+    @media(max-width:600px){.menu-superior{gap:4px;overflow-x:auto}.aba-nexus{flex:1;min-width:90px;padding:10px 12px;white-space:nowrap}}
     .admin-permissoes{margin:0 0 24px;padding:20px;background:#fffdf8;border:1px solid #d4c8ad;border-radius:4px;box-shadow:0 5px 20px rgba(27,38,52,.06)}
     .admin-permissoes h2{margin:0 0 7px;color:#1d3048;font-size:21px;font-weight:normal}
     .admin-permissoes p{margin:0 0 14px;color:#6d675e;font:13px/1.5 system-ui,sans-serif}
@@ -738,15 +746,11 @@
 
   <main class="pagina">
 
-    <? if (administradorNexus) { ?>
-    <section class="admin-permissoes" aria-label="Gerenciamento de permissões">
+    <!-- ==========================================================
+         CABEÇALHO
       <h2>Gerenciamento de permissões</h2>
       <p>Controle quem pode consultar chegadas, consultar solicitações e atualizar o status. A Hospedaria mantém acesso administrativo permanente.</p>
       <div id="nexusPermissoes"><div class="admin-msg">Carregando permissões…</div></div>
-    </section>
-    <? } ?>
-
-
     <!-- ==========================================================
          CABEÇALHO
          ========================================================== -->
@@ -767,7 +771,15 @@
 
     </header>
 
+    <nav class="menu-superior" aria-label="Navegação do Nexus">
+      <button type="button" class="aba-nexus ativa" data-aba="inicio" onclick="alternarAbaNexus('inicio')">Início</button>
+      <button type="button" class="aba-nexus" data-aba="quartos" onclick="alternarAbaNexus('quartos')">Quartos</button>
+      <? if (administradorNexus) { ?>
+      <button type="button" class="aba-nexus" data-aba="permissoes" onclick="alternarAbaNexus('permissoes')">Permissões</button>
+      <? } ?>
+    </nav>
 
+    <section id="abaInicio" class="conteudo-aba ativa">
     <!-- ==========================================================
          CONSULTA
          ========================================================== -->
@@ -892,7 +904,23 @@
       ALCE · Nexus
 
     </footer>
+    </section>
 
+    <section id="abaQuartos" class="conteudo-aba">
+      <section class="painel painel-quartos">
+        <h2>Quartos</h2>
+      </section>
+    </section>
+
+    <? if (administradorNexus) { ?>
+    <section id="abaPermissoes" class="conteudo-aba">
+      <section class="admin-permissoes" aria-label="Gerenciamento de permissões">
+        <h2>Gerenciamento de permissões</h2>
+        <p>Controle quem pode consultar chegadas, consultar solicitações e atualizar o status. A Hospedaria mantém acesso administrativo permanente.</p>
+        <div id="nexusPermissoes"><div class="admin-msg">Carregando permissões…</div></div>
+      </section>
+    </section>
+    <? } ?>
 
   </main>
 
@@ -1467,6 +1495,17 @@ function enviarFeedback() {
 
     .registrarFeedback(comentario);
 }
+
+    function alternarAbaNexus(nome) {
+      const permitidas = ["inicio", "quartos"<? if (administradorNexus) { ?>, "permissoes"<? } ?>];
+      if (!permitidas.includes(nome)) return;
+      document.querySelectorAll(".conteudo-aba").forEach(el => el.classList.remove("ativa"));
+      document.querySelectorAll(".aba-nexus").forEach(el => el.classList.toggle("ativa", el.dataset.aba === nome));
+      const destino = document.getElementById(
+        nome === "inicio" ? "abaInicio" : nome === "quartos" ? "abaQuartos" : "abaPermissoes"
+      );
+      if (destino) destino.classList.add("ativa");
+    }
 
     <? if (administradorNexus) { ?>
     const nomesOperacoesNexus = {

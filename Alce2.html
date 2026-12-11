@@ -717,6 +717,18 @@
 
     }
 
+
+    .admin-permissoes{margin:0 0 24px;padding:20px;background:#fffdf8;border:1px solid #d4c8ad;border-radius:4px;box-shadow:0 5px 20px rgba(27,38,52,.06)}
+    .admin-permissoes h2{margin:0 0 7px;color:#1d3048;font-size:21px;font-weight:normal}
+    .admin-permissoes p{margin:0 0 14px;color:#6d675e;font:13px/1.5 system-ui,sans-serif}
+    .admin-op{padding:13px 0;border-top:1px solid #e7dfd1}
+    .admin-op strong{display:block;margin-bottom:8px;color:#344256;font:14px system-ui,sans-serif}
+    .admin-lista{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0}
+    .admin-email{display:inline-flex;align-items:center;gap:8px;padding:6px 9px;border:1px solid #e1d9ca;border-radius:20px;background:#fff;font:11px system-ui,sans-serif}
+    .admin-email button{width:auto;padding:2px 6px;border:0;background:#f4eaea;color:#934b4b;font:11px system-ui,sans-serif;cursor:pointer}
+    .admin-form{display:flex;gap:8px;max-width:520px}.admin-form input{flex:1;min-width:0;padding:9px;border:1px solid #c8c0b2;border-radius:4px;font:13px system-ui,sans-serif}
+    .admin-form button{width:auto;padding:9px 14px;background:#1d3048;color:#fff;border:0;border-radius:4px;font:12px system-ui,sans-serif;cursor:pointer}
+    .admin-msg{min-height:18px;margin-top:8px;color:#6d675e;font:12px system-ui,sans-serif}
   </style>
 
 </head>
@@ -725,6 +737,14 @@
 
 
   <main class="pagina">
+
+    <? if (administradorNexus) { ?>
+    <section class="admin-permissoes" aria-label="Gerenciamento de permissões">
+      <h2>Gerenciamento de permissões</h2>
+      <p>Controle quem pode consultar chegadas, consultar solicitações e atualizar o status. A Hospedaria mantém acesso administrativo permanente.</p>
+      <div id="nexusPermissoes"><div class="admin-msg">Carregando permissões…</div></div>
+    </section>
+    <? } ?>
 
 
     <!-- ==========================================================
@@ -1447,6 +1467,73 @@ function enviarFeedback() {
 
     .registrarFeedback(comentario);
 }
+
+    <? if (administradorNexus) { ?>
+    const nomesOperacoesNexus = {
+      consultar_chegadas: "Consultar chegadas",
+      consultar_solicitacoes: "Consultar solicitações",
+      atualizar_status: "Atualizar status das solicitações"
+    };
+    function carregarPermissoesNexus() {
+      const host = document.getElementById("nexusPermissoes");
+      if (!host) return;
+      google.script.run.withSuccessHandler(renderizarPermissoesNexus)
+        .withFailureHandler(err => host.textContent = "Não foi possível carregar: " + err.message)
+        .listarPermissoesNexus();
+    }
+    function renderizarPermissoesNexus(grupos) {
+      const host = document.getElementById("nexusPermissoes");
+      host.innerHTML = "";
+      grupos.forEach(grupo => {
+        const bloco = document.createElement("section");
+        bloco.className = "admin-op";
+        const titulo = document.createElement("strong");
+        titulo.textContent = nomesOperacoesNexus[grupo.operacao] || grupo.operacao;
+        bloco.appendChild(titulo);
+        const lista = document.createElement("div");
+        lista.className = "admin-lista";
+        grupo.emails.forEach(email => {
+          const chip = document.createElement("span");
+          chip.className = "admin-email";
+          const texto = document.createElement("span");
+          texto.textContent = email;
+          chip.appendChild(texto);
+          if (email !== "hospedaria@mosteirodasantacruz.org.br") {
+            const remover = document.createElement("button");
+            remover.type = "button";
+            remover.textContent = "Revogar";
+            remover.onclick = () => alterarPermissaoNexus(grupo.operacao,email,false);
+            chip.appendChild(remover);
+          } else {
+            const protegido = document.createElement("small");
+            protegido.textContent = "administrador";
+            chip.appendChild(protegido);
+          }
+          lista.appendChild(chip);
+        });
+        bloco.appendChild(lista);
+        const form = document.createElement("form");
+        form.className = "admin-form";
+        form.innerHTML = '<input type="email" required placeholder="usuario@exemplo.com" aria-label="E-mail autorizado"><button type="submit">Adicionar</button>';
+        form.onsubmit = ev => {
+          ev.preventDefault();
+          const input = form.querySelector("input");
+          alterarPermissaoNexus(grupo.operacao,input.value.trim().toLowerCase(),true);
+        };
+        bloco.appendChild(form);
+        host.appendChild(bloco);
+      });
+      const msg=document.createElement("div");msg.id="nexusPermissoesMsg";msg.className="admin-msg";host.appendChild(msg);
+    }
+    function alterarPermissaoNexus(operacao,email,autorizar) {
+      const msg=document.getElementById("nexusPermissoesMsg");
+      if(msg)msg.textContent="Atualizando permissões…";
+      google.script.run.withSuccessHandler(()=>{carregarPermissoesNexus();})
+        .withFailureHandler(err=>{if(msg)msg.textContent=err.message;})
+        .salvarPermissaoNexus(operacao,email,autorizar);
+    }
+    carregarPermissoesNexus();
+    <? } ?>
 
     // Carrega a fila ao abrir o Nexus.
     carregarSolicitacoesPendentes();

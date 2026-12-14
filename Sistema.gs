@@ -3013,6 +3013,7 @@ function salvarCelaNexus(dados) {
   const area = String(dados.area || "").trim();
   const codigo = String(dados.codigo || "").trim();
   const descricao = String(dados.descricao || "").trim();
+  const nomeComodo = String(dados.comodo || "").trim();
   const ocupada = dados.ocupada === true;
   const arrumada = dados.arrumada === true;
   if (!["Hospedaria","Clausura"].includes(area) || !codigo) throw new Error("Área ou identificação inválida.");
@@ -3035,6 +3036,10 @@ function salvarCelaNexus(dados) {
     const linha = idx + 2;
     const ativo = aba.getRange(linha,9).getValue() === true;
     if (!ativo) throw new Error("Este cômodo ainda não está ativo no Nexus.");
+    if (area === "Clausura" && nomeComodo) {
+      if (nomeComodo.length > 80) throw new Error("O nome do cômodo deve ter no máximo 80 caracteres.");
+      aba.getRange(linha,4).setValue(nomeComodo);
+    }
     aba.getRange(linha,5,1,5).setValues([[
       descricao, ocupada, ocupada ? partida : "", ocupada ? false : arrumada, new Date()
     ]]);

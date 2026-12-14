@@ -810,6 +810,7 @@
     <nav class="menu-superior" aria-label="Navegação do Nexus">
       <button type="button" class="aba-nexus ativa" data-aba="inicio" onclick="alternarAbaNexus('inicio')">Início</button>
       <button type="button" class="aba-nexus" data-aba="quartos" onclick="alternarAbaNexus('quartos')">Quartos</button>
+      <button type="button" class="aba-nexus" data-aba="total" onclick="alternarAbaNexus('total')">Total</button>
       <? if (administradorNexus) { ?>
       <button type="button" class="aba-nexus" data-aba="permissoes" onclick="alternarAbaNexus('permissoes')">Permissões</button>
       <? } ?>
@@ -947,8 +948,8 @@
     <section id="abaQuartos" class="conteudo-aba">
       <section class="quartos-painel">
         <div class="quartos-topo">
-          <h2>Quartos</h2>
-          <div class="quartos-visoes" role="group" aria-label="Visão das celas">
+          <h2 id="tituloQuartosNexus">Quartos</h2>
+          <div class="quartos-visoes" id="quartosVisoes" role="group" aria-label="Visão das celas">
             <button type="button" class="ativa" data-visao="Global" onclick="mudarVisaoQuartos('Global')">Global</button>
             <button type="button" data-visao="Hospedaria" onclick="mudarVisaoQuartos('Hospedaria')">Hospedaria</button>
             <button type="button" data-visao="Clausura" onclick="mudarVisaoQuartos('Clausura')">Clausura</button>
@@ -1590,9 +1591,12 @@ function enviarFeedback() {
       const indicadores = document.getElementById("quartosIndicadores");
       if (!lista || !indicadores) return;
 
-      const ocupadas = dadosQuartosNexus.filter(c => c.ocupada).length;
-      const livres = dadosQuartosNexus.length - ocupadas;
-      const arrumadas = dadosQuartosNexus.filter(c => !c.ocupada && c.arrumada).length;
+      const base = visaoQuartosNexus === "Total"
+        ? dadosQuartosNexus
+        : dadosQuartosNexus.filter(c => c.ativa);
+      const ocupadas = base.filter(c => c.ocupada).length;
+      const livres = base.length - ocupadas;
+      const arrumadas = base.filter(c => !c.ocupada && c.arrumada).length;
       indicadores.innerHTML = "";
       [
         [ocupadas, "Cômodos ocupados"],
@@ -1610,9 +1614,16 @@ function enviarFeedback() {
         indicadores.appendChild(bloco);
       });
 
-      const filtradas = visaoQuartosNexus === "Global"
+      const filtradas = visaoQuartosNexus === "Total"
         ? dadosQuartosNexus
-        : dadosQuartosNexus.filter(c => c.area === visaoQuartosNexus);
+        : visaoQuartosNexus === "Global"
+          ? dadosQuartosNexus.filter(c => c.ativa)
+          : dadosQuartosNexus.filter(c => c.ativa && c.area === visaoQuartosNexus);
+      const total = visaoQuartosNexus === "Total";
+      const visoes = document.getElementById("quartosVisoes");
+      if (visoes) visoes.style.display = total ? "none" : "flex";
+      const titulo = document.getElementById("tituloQuartosNexus");
+      if (titulo) titulo.textContent = total ? "Todos os cômodos" : "Quartos";
       lista.innerHTML = "";
       filtradas.forEach(function(comodo) {
         lista.appendChild(criarLinhaComodoNexus(comodo));
@@ -1658,7 +1669,45 @@ function enviarFeedback() {
           (comodo.arrumada ? " · Arrumação concluída." : " · Aguardando arrumação."));
       conteudo.appendChild(detalhes);
 
-      if (administradorQuartos) {
+      if (administradorQuartos && visaoQuartosNexus === "Total") {
+        const edicaoNome = document.createElement("div");
+        edicaoNome.className = "cela-edicao";
+        const nomeLabel = document.createElement("label");
+        nomeLabel.className = "campo-largo";
+        nomeLabel.textContent = "Identificação do cômodo";
+        const campoNome = document.createElement("input");
+        campoNome.type = "text";
+        campoNome.maxLength = 80;
+        campoNome.value = comodo.comodo || "";
+        nomeLabel.appendChild(campoNome);
+        edicaoNome.appendChild(nomeLabel);
+        const salvarNome = document.createElement("button");
+        salvarNome.type = "button";
+        salvarNome.textContent = "Salvar identificação";
+        salvarNome.addEventListener("click", function() {
+          salvarNome.disabled = true;
+          const aviso = document.getElementById("quartosAviso");
+          aviso.className = "quartos-mensagem";
+          aviso.textContent = "Salvando identificação…";
+          google.script.run
+            .withSuccessHandler(function() {
+              aviso.textContent = "Identificação atualizada.";
+              carregarQuartosNexus();
+            })
+            .withFailureHandler(function(erro) {
+              salvarNome.disabled = false;
+              aviso.className = "quartos-mensagem erro";
+              aviso.textContent = "Não foi possível salvar: " + erro.message;
+            })
+            .renomearComodoNexus({
+              area: comodo.area,
+              codigo: comodo.codigo,
+              comodo: campoNome.value.trim()
+            });
+        });
+        edicaoNome.appendChild(salvarNome);
+        conteudo.appendChild(edicaoNome);
+      } else if (administradorQuartos) {
         const edicao = document.createElement("div");
         edicao.className = "cela-edicao";
 
@@ -1678,18 +1727,16 @@ function enviarFeedback() {
         saidaLabel.appendChild(saida);
         edicao.appendChild(saidaLabel);
 
-        if (comodo.area === "Clausura") {
-          const nomeComodoLabel = document.createElement("label");
-          nomeComodoLabel.className = "campo-largo";
-          nomeComodoLabel.textContent = "Nome do cômodo";
-          const nomeComodo = document.createElement("input");
-          nomeComodo.type = "text";
-          nomeComodo.maxLength = 80;
-          nomeComodo.value = comodo.comodo || "";
-          nomeComodoLabel.appendChild(nomeComodo);
-          edicao.appendChild(nomeComodoLabel);
-          comodo._campoNome = nomeComodo;
-        }
+        const nomeComodoLabel = document.createElement("label");
+        nomeComodoLabel.className = "campo-largo";
+        nomeComodoLabel.textContent = "Identificação do cômodo";
+        const nomeComodo = document.createElement("input");
+        nomeComodo.type = "text";
+        nomeComodo.maxLength = 80;
+        nomeComodo.value = comodo.comodo || "";
+        nomeComodoLabel.appendChild(nomeComodo);
+        edicao.appendChild(nomeComodoLabel);
+        comodo._campoNome = nomeComodo;
 
         const descricaoLabel = document.createElement("label");
         descricaoLabel.className = "campo-largo";
@@ -1774,15 +1821,18 @@ function enviarFeedback() {
     }
 
     function alternarAbaNexus(nome) {
-      if (nome === "quartos" && !quartosCarregados) carregarQuartosNexus();
-      const permitidas = ["inicio", "quartos"<? if (administradorNexus) { ?>, "permissoes"<? } ?>];
+      if ((nome === "quartos" || nome === "total") && !quartosCarregados) carregarQuartosNexus();
+      if (nome === "quartos") visaoQuartosNexus = "Global";
+      if (nome === "total") visaoQuartosNexus = "Total";
+      const permitidas = ["inicio", "quartos", "total"<? if (administradorNexus) { ?>, "permissoes"<? } ?>];
       if (!permitidas.includes(nome)) return;
       document.querySelectorAll(".conteudo-aba").forEach(el => el.classList.remove("ativa"));
       document.querySelectorAll(".aba-nexus").forEach(el => el.classList.toggle("ativa", el.dataset.aba === nome));
       const destino = document.getElementById(
-        nome === "inicio" ? "abaInicio" : nome === "quartos" ? "abaQuartos" : "abaPermissoes"
+        nome === "inicio" ? "abaInicio" : (nome === "quartos" || nome === "total") ? "abaQuartos" : "abaPermissoes"
       );
       if (destino) destino.classList.add("ativa");
+      if (nome === "quartos" || nome === "total") renderizarQuartosNexus();
     }
 
     <? if (administradorNexus) { ?>

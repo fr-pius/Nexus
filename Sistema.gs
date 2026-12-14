@@ -2879,62 +2879,112 @@ function exigirPermissaoNexus_(operacao) {
 
 
 // ============================================================
-// QUARTOS — CONTROLE MANUAL DE OCUPAÇÃO E ARRUMAÇÃO
+// QUARTOS — CADASTRO COMPLETO E CONTROLE MANUAL
 // ============================================================
 
 const NEXUS_QUARTOS_CABECALHO = [
-  "Área",
-  "Cela",
-  "Ocupante",
-  "Previsão de saída",
-  "Arrumada",
-  "Atualizada em"
+  "Área", "Bloco", "Código", "Cômodo", "Descrição",
+  "Ocupada", "Previsão de saída", "Arrumada", "Ativa", "Atualizada em"
+];
+
+const NEXUS_CLAUSURA_COMODOS = [
+  "Depósito da Sacristia", "Ir. Agostinho", "Sacristia", "Capítulo",
+  "Ir. Alan", "Sala de Terços", "Refeitório", "Cozinha",
+  "Dom João Batista", "Ir. Plácido", "Ir. Gabriel", "Biblioteca 1",
+  "Enfermaria", "Anexo da Rouparia", "Rouparia", "Cela Pequena",
+  "Dom André", "Tonsuras", "Ir. Romualdo", "Álvaro", "Frei Eliseu",
+  "Ir. Roberto", "Ir. Elkin", "Cela", "Ir. Kevyn", "Cela",
+  "Ir. Yuri", "Ir. Pio", "Ir. Bartolomeu", "Dom Prior",
+  "Ir. Agostinho 2", "Escritório", "Depósito", "Ir. Marcel",
+  "Ir. Bento", "Ir. Bernardo", "Ir. Geraldo", "Suíte", "Crianças"
 ];
 
 function obterAbaQuartosNexus_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let aba = ss.getSheetByName("Hóspedes Atuais");
-  if (!aba) {
-    aba = ss.insertSheet("Hóspedes Atuais");
-  }
+  if (!aba) aba = ss.insertSheet("Hóspedes Atuais");
 
   const ultimaLinha = aba.getLastRow();
-  const primeiraLinha = aba.getRange(1, 1, 1, NEXUS_QUARTOS_CABECALHO.length)
-    .getDisplayValues()[0];
-  const cabecalhoVazio = primeiraLinha.every(v => !String(v || "").trim());
+  const largura = Math.max(aba.getLastColumn(), NEXUS_QUARTOS_CABECALHO.length);
+  const cabecalho = aba.getRange(1, 1, 1, largura).getDisplayValues()[0];
+  const atual = cabecalho.slice(0, NEXUS_QUARTOS_CABECALHO.length)
+    .map(v => String(v || "").trim());
 
-  if (ultimaLinha < 2) {
-    // A aba está sem registros: podemos padronizar ou substituir
-    // cabeçalhos antigos sem risco de apagar dados de hóspedes.
+  const compativel = NEXUS_QUARTOS_CABECALHO.every((v, i) => atual[i] === v);
+  const antigo = ["Área", "Cela", "Ocupante", "Previsão de saída", "Arrumada", "Atualizada em"]
+    .every((v, i) => atual[i] === v);
+
+  if (ultimaLinha > 1 && !compativel && !antigo) {
+    throw new Error('A aba "Hóspedes Atuais" possui uma estrutura não reconhecida. Nenhum dado foi alterado.');
+  }
+
+  if (!compativel) {
+    const antigos = ultimaLinha > 1
+      ? aba.getRange(2, 1, ultimaLinha - 1, Math.max(6, largura)).getValues()
+      : [];
+    const preservadosHospedaria = new Map();
+    if (antigo) {
+      antigos.forEach(l => {
+        if (String(l[0] || "").trim() === "Hospedaria") {
+          preservadosHospedaria.set(String(l[1] || "").trim(), {
+            descricao: String(l[2] || ""),
+            partida: l[3] || "",
+            arrumada: l[4] === true
+          });
+        }
+      });
+    }
+
+    const linhas = [];
+    for (let n = 1; n <= 6; n++) {
+      const anterior = preservadosHospedaria.get(String(n)) || {};
+      linhas.push([
+        "Hospedaria", "Hospedaria", "H" + n, "Cela " + n,
+        anterior.descricao || "", !!anterior.descricao,
+        anterior.partida || "", anterior.arrumada === true, true, new Date()
+      ]);
+    }
+
+    NEXUS_CLAUSURA_COMODOS.forEach((nome, i) => {
+      const numero = i + 1;
+      const bloco = numero <= 16 ? 1 : numero <= 21 ? 2 : numero <= 29 ? 3 : numero <= 38 ? 4 : 5;
+      const ativo = [16, 23, 24, 25, 26, 38, 39].includes(numero);
+      linhas.push([
+        "Clausura", "Bloco " + bloco, "C" + String(numero).padStart(2, "0"),
+        nome, "", false, "", false, ativo, new Date()
+      ]);
+    });
+
+    aba.clearContents();
     aba.getRange(1, 1, 1, NEXUS_QUARTOS_CABECALHO.length)
       .setValues([NEXUS_QUARTOS_CABECALHO]);
-    aba.setFrozenRows(1);
-  } else {
-    const compativel = NEXUS_QUARTOS_CABECALHO.every((nome, i) =>
-      String(primeiraLinha[i] || "").trim() === nome
-    );
-    if (!compativel) {
-      throw new Error(
-        'A aba "Hóspedes Atuais" já contém registros com uma estrutura diferente. ' +
-        "Para preservar esses dados, o Nexus não alterou seus cabeçalhos."
-      );
-    }
-  }
-  if (ultimaLinha < 2) {
-    const celas = [];
-    for (let n = 1; n <= 6; n++) {
-      celas.push(["Hospedaria", String(n), "", "", false, ""]);
-    }
-    for (let n = 1; n <= 5; n++) {
-      celas.push(["Clausura", String(n), "", "", false, ""]);
-    }
-    aba.getRange(2, 1, celas.length, NEXUS_QUARTOS_CABECALHO.length)
-      .setValues(celas);
-    aba.getRange(2, 5, celas.length, 1).insertCheckboxes();
+    aba.getRange(2, 1, linhas.length, NEXUS_QUARTOS_CABECALHO.length).setValues(linhas);
+    aba.getRange(2, 6, linhas.length, 1).insertCheckboxes();
+    aba.getRange(2, 8, linhas.length, 2).insertCheckboxes();
     aba.setFrozenRows(1);
     aba.autoResizeColumns(1, NEXUS_QUARTOS_CABECALHO.length);
+  } else {
+    // Registros ausentes são acrescentados sem apagar ou redefinir dados existentes.
+    const existentes = aba.getRange(2, 1, Math.max(ultimaLinha - 1, 1), 3).getDisplayValues();
+    const chaves = new Set(existentes.map(l => String(l[2] || "").trim()).filter(Boolean));
+    const novos = [];
+    for (let n = 1; n <= 6; n++) {
+      const codigo = "H" + n;
+      if (!chaves.has(codigo)) novos.push(["Hospedaria","Hospedaria",codigo,"Cela " + n,"",false,"",false,true,new Date()]);
+    }
+    NEXUS_CLAUSURA_COMODOS.forEach((nome, i) => {
+      const numero = i + 1, codigo = "C" + String(numero).padStart(2, "0");
+      if (chaves.has(codigo)) return;
+      const bloco = numero <= 16 ? 1 : numero <= 21 ? 2 : numero <= 29 ? 3 : numero <= 38 ? 4 : 5;
+      novos.push(["Clausura","Bloco " + bloco,codigo,nome,"",false,"",false,[16,23,24,25,26,38,39].includes(numero),new Date()]);
+    });
+    if (novos.length) {
+      const inicio = aba.getLastRow() + 1;
+      aba.getRange(inicio,1,novos.length,NEXUS_QUARTOS_CABECALHO.length).setValues(novos);
+      aba.getRange(inicio,6,novos.length,1).insertCheckboxes();
+      aba.getRange(inicio,8,novos.length,2).insertCheckboxes();
+    }
   }
-
   return aba;
 }
 
@@ -2942,105 +2992,54 @@ function obterQuartosNexus() {
   const aba = obterAbaQuartosNexus_();
   const ultimaLinha = aba.getLastRow();
   if (ultimaLinha < 2) return [];
-
-  return aba.getRange(2, 1, ultimaLinha - 1, NEXUS_QUARTOS_CABECALHO.length)
-    .getValues()
-    .filter(linha => String(linha[0] || "").trim() && String(linha[1] || "").trim())
-    .map(linha => ({
-      area: String(linha[0]),
-      cela: String(linha[1]),
-      ocupante: String(linha[2] || ""),
-      partida: linha[3] instanceof Date
-        ? linha[3].toISOString()
-        : "",
-      arrumada: linha[4] === true || String(linha[4]).toLowerCase() === "true",
-      atualizada: linha[5] instanceof Date
-        ? linha[5].toISOString()
-        : ""
+  return aba.getRange(2,1,ultimaLinha-1,NEXUS_QUARTOS_CABECALHO.length).getValues()
+    .filter(l => l[8] === true || String(l[8]).toLowerCase() === "true")
+    .map(l => ({
+      area:String(l[0] || ""),
+      bloco:String(l[1] || ""),
+      codigo:String(l[2] || ""),
+      comodo:String(l[3] || ""),
+      descricao:String(l[4] || ""),
+      ocupada:l[5] === true || String(l[5]).toLowerCase() === "true",
+      partida:l[6] instanceof Date ? Utilities.formatDate(l[6], Session.getScriptTimeZone(), "yyyy-MM-dd") : "",
+      arrumada:l[7] === true || String(l[7]).toLowerCase() === "true"
     }));
 }
 
 function salvarCelaNexus(dados) {
   exigirAdminNexus_();
-
-  if (!dados || typeof dados !== "object") {
-    throw new Error("Dados da cela não foram recebidos.");
-  }
+  if (!dados || typeof dados !== "object") throw new Error("Dados do cômodo não foram recebidos.");
 
   const area = String(dados.area || "").trim();
-  const cela = String(dados.cela || "").trim();
-  const ocupante = String(dados.ocupante || "").trim();
+  const codigo = String(dados.codigo || "").trim();
+  const descricao = String(dados.descricao || "").trim();
   const ocupada = dados.ocupada === true;
   const arrumada = dados.arrumada === true;
-
-  if (!["Hospedaria", "Clausura"].includes(area) || !cela) {
-    throw new Error("Área ou identificação da cela inválida.");
-  }
-  if (ocupada && (!ocupante || !dados.partida)) {
-    throw new Error("Informe o nome do hóspede e a previsão de saída.");
-  }
+  if (!["Hospedaria","Clausura"].includes(area) || !codigo) throw new Error("Área ou identificação inválida.");
+  if (descricao.length > 300) throw new Error("A descrição deve ter no máximo 300 caracteres.");
+  if (ocupada && (!descricao || !dados.partida)) throw new Error("Informe a descrição (nome da pessoa) e a previsão de saída.");
 
   let partida = "";
   if (ocupada) {
     partida = new Date(String(dados.partida) + "T12:00:00");
-    if (isNaN(partida.getTime())) {
-      throw new Error("A previsão de saída não é uma data válida.");
-    }
+    if (isNaN(partida.getTime())) throw new Error("A previsão de saída não é uma data válida.");
   }
 
-  const bloqueio = LockService.getScriptLock();
-  bloqueio.waitLock(10000);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
   try {
     const aba = obterAbaQuartosNexus_();
-    const valores = aba.getRange(2, 1, Math.max(aba.getLastRow() - 1, 1), 2)
-      .getDisplayValues();
-    const indice = valores.findIndex(linha =>
-      String(linha[0]).trim() === area && String(linha[1]).trim() === cela
-    );
-    if (indice < 0) throw new Error("A cela selecionada não foi encontrada.");
-
-    const linhaPlanilha = indice + 2;
-    aba.getRange(linhaPlanilha, 3, 1, 4).setValues([[
-      ocupada ? ocupante : "",
-      ocupada ? partida : "",
-      ocupada ? false : arrumada,
-      new Date()
+    const dadosAba = aba.getRange(2,1,Math.max(aba.getLastRow()-1,1),3).getDisplayValues();
+    const idx = dadosAba.findIndex(l => String(l[0]).trim() === area && String(l[2]).trim() === codigo);
+    if (idx < 0) throw new Error("O cômodo selecionado não foi encontrado.");
+    const linha = idx + 2;
+    const ativo = aba.getRange(linha,9).getValue() === true;
+    if (!ativo) throw new Error("Este cômodo ainda não está ativo no Nexus.");
+    aba.getRange(linha,5,1,5).setValues([[
+      descricao, ocupada, ocupada ? partida : "", ocupada ? false : arrumada, new Date()
     ]]);
-    return { sucesso: true };
+    return {sucesso:true};
   } finally {
-    bloqueio.releaseLock();
-  }
-}
-
-function renomearCelaClausuraNexus(celaAtual, novoNome) {
-  exigirAdminNexus_();
-  const atual = String(celaAtual || "").trim();
-  const novo = String(novoNome || "").trim();
-  if (!atual || !novo) throw new Error("Informe o nome atual e o novo nome da cela.");
-  if (novo.length > 60) throw new Error("O nome da cela deve ter no máximo 60 caracteres.");
-
-  const bloqueio = LockService.getScriptLock();
-  bloqueio.waitLock(10000);
-  try {
-    const aba = obterAbaQuartosNexus_();
-    const dados = aba.getRange(2, 1, Math.max(aba.getLastRow() - 1, 1), 2)
-      .getDisplayValues();
-    const duplicado = dados.some(linha =>
-      String(linha[0]).trim() === "Clausura" &&
-      String(linha[1]).trim().toLowerCase() === novo.toLowerCase() &&
-      String(linha[1]).trim() !== atual
-    );
-    if (duplicado) throw new Error("Já existe uma cela da Clausura com esse nome.");
-
-    const indice = dados.findIndex(linha =>
-      String(linha[0]).trim() === "Clausura" && String(linha[1]).trim() === atual
-    );
-    if (indice < 0) throw new Error("A cela da Clausura não foi encontrada.");
-
-    aba.getRange(indice + 2, 2).setValue(novo);
-    aba.getRange(indice + 2, 6).setValue(new Date());
-    return { sucesso: true, nome: novo };
-  } finally {
-    bloqueio.releaseLock();
+    lock.releaseLock();
   }
 }

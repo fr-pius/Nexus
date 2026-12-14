@@ -3007,7 +3007,6 @@ function obterQuartosNexus() {
   const ultimaLinha = aba.getLastRow();
   if (ultimaLinha < 2) return [];
   return aba.getRange(2,1,ultimaLinha-1,NEXUS_QUARTOS_CABECALHO.length).getValues()
-    .filter(l => l[8] === true || String(l[8]).toLowerCase() === "true")
     .map(l => ({
       area:String(l[0] || ""),
       bloco:String(l[1] || ""),
@@ -3016,8 +3015,37 @@ function obterQuartosNexus() {
       descricao:String(l[4] || ""),
       ocupada:l[5] === true || String(l[5]).toLowerCase() === "true",
       partida:l[6] instanceof Date ? Utilities.formatDate(l[6], Session.getScriptTimeZone(), "yyyy-MM-dd") : "",
-      arrumada:l[7] === true || String(l[7]).toLowerCase() === "true"
+      arrumada:l[7] === true || String(l[7]).toLowerCase() === "true",
+      ativa:l[8] === true || String(l[8]).toLowerCase() === "true"
     }));
+}
+
+function renomearComodoNexus(dados) {
+  exigirAdminNexus_();
+  if (!dados || typeof dados !== "object") throw new Error("Dados do cômodo não foram recebidos.");
+  const area = String(dados.area || "").trim();
+  const codigo = String(dados.codigo || "").trim();
+  const nome = String(dados.comodo || "").trim();
+  if (!["Hospedaria","Clausura"].includes(area) || !codigo) throw new Error("Área ou identificação inválida.");
+  if (!nome) throw new Error("Informe o nome do cômodo.");
+  if (nome.length > 80) throw new Error("O nome do cômodo deve ter no máximo 80 caracteres.");
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const aba = obterAbaQuartosNexus_();
+    const ultimaLinha = aba.getLastRow();
+    if (ultimaLinha < 2) throw new Error("Nenhum cômodo foi encontrado.");
+    const registros = aba.getRange(2,1,ultimaLinha-1,4).getDisplayValues();
+    const idx = registros.findIndex(l => String(l[0]).trim() === area && String(l[2]).trim() === codigo);
+    if (idx < 0) throw new Error("O cômodo selecionado não foi encontrado.");
+    const linha = idx + 2;
+    aba.getRange(linha,4).setValue(nome);
+    aba.getRange(linha,10).setValue(new Date());
+    return {sucesso:true, comodo:nome};
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function salvarCelaNexus(dados) {
@@ -3050,7 +3078,7 @@ function salvarCelaNexus(dados) {
     const linha = idx + 2;
     const ativo = aba.getRange(linha,9).getValue() === true;
     if (!ativo) throw new Error("Este cômodo ainda não está ativo no Nexus.");
-    if (area === "Clausura" && nomeComodo) {
+    if (nomeComodo) {
       if (nomeComodo.length > 80) throw new Error("O nome do cômodo deve ter no máximo 80 caracteres.");
       aba.getRange(linha,4).setValue(nomeComodo);
     }

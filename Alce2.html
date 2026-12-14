@@ -1678,6 +1678,19 @@ function enviarFeedback() {
         saidaLabel.appendChild(saida);
         edicao.appendChild(saidaLabel);
 
+        if (comodo.area === "Clausura") {
+          const nomeComodoLabel = document.createElement("label");
+          nomeComodoLabel.className = "campo-largo";
+          nomeComodoLabel.textContent = "Nome do cômodo";
+          const nomeComodo = document.createElement("input");
+          nomeComodo.type = "text";
+          nomeComodo.maxLength = 80;
+          nomeComodo.value = comodo.comodo || "";
+          nomeComodoLabel.appendChild(nomeComodo);
+          edicao.appendChild(nomeComodoLabel);
+          comodo._campoNome = nomeComodo;
+        }
+
         const descricaoLabel = document.createElement("label");
         descricaoLabel.className = "campo-largo";
         descricaoLabel.textContent = "Descrição";
@@ -1733,6 +1746,7 @@ function enviarFeedback() {
             .salvarCelaNexus({
               area: comodo.area,
               codigo: comodo.codigo,
+              comodo: comodo._campoNome ? comodo._campoNome.value.trim() : comodo.comodo,
               ocupada: estaOcupada,
               descricao: campoDescricao.value.trim(),
               partida: saida.value,

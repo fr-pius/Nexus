@@ -2963,20 +2963,6 @@ function obterAbaQuartosNexus_() {
     aba.getRange(2, 8, linhas.length, 2).insertCheckboxes();
     aba.setFrozenRows(1);
     aba.autoResizeColumns(1, NEXUS_QUARTOS_CABECALHO.length);
-    // Corrige registros afetados pela versão anterior, que gravava a data
-    // de atualização na coluna I (Ativa). Preserva valores booleanos já válidos.
-    const ultima = aba.getLastRow();
-    if (ultima >= 2) {
-      const estados = aba.getRange(2,3,ultima-1,7).getValues(); // C:I
-      const ativosIniciais = new Set(["H1","H2","H3","H4","H5","H6","C16","C23","C24","C25","C26","C38","C39"]);
-      estados.forEach((l, i) => {
-        const ativoAtual = l[6];
-        if (typeof ativoAtual !== "boolean") {
-          const codigo = String(l[0] || "").trim();
-          aba.getRange(i + 2,9).setValue(ativosIniciais.has(codigo));
-        }
-      });
-    }
   } else {
     // Registros ausentes são acrescentados sem apagar ou redefinir dados existentes.
     const existentes = aba.getRange(2, 1, Math.max(ultimaLinha - 1, 1), 3).getDisplayValues();
@@ -2998,6 +2984,20 @@ function obterAbaQuartosNexus_() {
       aba.getRange(inicio,6,novos.length,1).insertCheckboxes();
       aba.getRange(inicio,8,novos.length,2).insertCheckboxes();
     }
+  }
+
+  // Recupera a coluna Ativa das celas afetadas pela versão anterior,
+  // sem alterar as que já possuem valor booleano válido.
+  const ultimaAtual = aba.getLastRow();
+  if (ultimaAtual >= 2) {
+    const estadosAtuais = aba.getRange(2,3,ultimaAtual-1,7).getValues(); // C:I
+    const ativosIniciais = new Set(["H1","H2","H3","H4","H5","H6","C16","C23","C24","C25","C26","C38","C39"]);
+    estadosAtuais.forEach((l, i) => {
+      if (typeof l[6] !== "boolean") {
+        const codigo = String(l[0] || "").trim();
+        aba.getRange(i + 2,9).setValue(ativosIniciais.has(codigo));
+      }
+    });
   }
   return aba;
 }

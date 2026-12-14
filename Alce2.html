@@ -1647,7 +1647,7 @@ function enviarFeedback() {
       nome.className = "cela-nome";
       nome.textContent = comodo.area === "Hospedaria"
         ? "Hospedaria · " + comodo.comodo
-        : "Bloco " + comodo.bloco + " · " + comodo.comodo;
+        : comodo.bloco + " · " + comodo.comodo;
       const descricao = document.createElement("span");
       descricao.className = "cela-descricao-resumo";
       descricao.textContent = comodo.descricao || "";
@@ -1663,7 +1663,7 @@ function enviarFeedback() {
       conteudo.className = "cela-conteudo";
       const detalhes = document.createElement("div");
       detalhes.className = "cela-detalhes";
-      detalhes.textContent = (comodo.area === "Hospedaria" ? "Hospedaria" : "Clausura · Bloco " + comodo.bloco) +
+      detalhes.textContent = (comodo.area === "Hospedaria" ? "Hospedaria" : "Clausura · " + comodo.bloco) +
         " · Código " + comodo.codigo +
         (ocupada ? " · Saída prevista: " + formatarDataQuartos(comodo.partida) :
           (comodo.arrumada ? " · Arrumação concluída." : " · Aguardando arrumação."));

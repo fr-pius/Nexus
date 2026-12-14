@@ -2963,6 +2963,20 @@ function obterAbaQuartosNexus_() {
     aba.getRange(2, 8, linhas.length, 2).insertCheckboxes();
     aba.setFrozenRows(1);
     aba.autoResizeColumns(1, NEXUS_QUARTOS_CABECALHO.length);
+    // Corrige registros afetados pela versão anterior, que gravava a data
+    // de atualização na coluna I (Ativa). Preserva valores booleanos já válidos.
+    const ultima = aba.getLastRow();
+    if (ultima >= 2) {
+      const estados = aba.getRange(2,3,ultima-1,7).getValues(); // C:I
+      const ativosIniciais = new Set(["H1","H2","H3","H4","H5","H6","C16","C23","C24","C25","C26","C38","C39"]);
+      estados.forEach((l, i) => {
+        const ativoAtual = l[6];
+        if (typeof ativoAtual !== "boolean") {
+          const codigo = String(l[0] || "").trim();
+          aba.getRange(i + 2,9).setValue(ativosIniciais.has(codigo));
+        }
+      });
+    }
   } else {
     // Registros ausentes são acrescentados sem apagar ou redefinir dados existentes.
     const existentes = aba.getRange(2, 1, Math.max(ultimaLinha - 1, 1), 3).getDisplayValues();
@@ -3040,9 +3054,13 @@ function salvarCelaNexus(dados) {
       if (nomeComodo.length > 80) throw new Error("O nome do cômodo deve ter no máximo 80 caracteres.");
       aba.getRange(linha,4).setValue(nomeComodo);
     }
-    aba.getRange(linha,5,1,5).setValues([[
-      descricao, ocupada, ocupada ? partida : "", ocupada ? false : arrumada, new Date()
+    // E:H guardam descrição, ocupação, saída e arrumação.
+    // A coluna I (Ativa) nunca deve ser sobrescrita durante uma edição.
+    aba.getRange(linha,5,1,4).setValues([[
+      descricao, ocupada, ocupada ? partida : "", ocupada ? false : arrumada
     ]]);
+    // A data da alteração pertence exclusivamente à coluna J.
+    aba.getRange(linha,10).setValue(new Date());
     return {sucesso:true};
   } finally {
     lock.releaseLock();

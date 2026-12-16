@@ -634,10 +634,11 @@ function obterListaChegadasInterno_(mes) {
 
 
 
-  // Indexa os cadastros uma única vez. A busca anterior percorria
-  // toda a aba de cadastro para cada solicitação confirmada.
+  // Indexa somente cadastros Confirmados e Concluídos.
+  // Se houver mais de um cadastro para o mesmo CPF, Concluído
+  // sempre prevalece sobre Confirmado; em empate, mantém o primeiro.
   const cadastroPorCPF = new Map();
-  if (indiceCPFCadastro !== undefined) {
+  if (indiceCPFCadastro !== undefined && indiceStatusCadastro !== undefined) {
     for (let j = 1; j < dadosCadastro.length; j++) {
       const registroCadastro = criarRegistroAtualizado(
         dadosCadastro[j],
@@ -646,11 +647,27 @@ function obterListaChegadasInterno_(mes) {
       );
       if (!registroCadastro) continue;
 
+      const statusCadastro = String(
+        registroCadastro.linha[indiceStatusCadastro] ?? ""
+      ).trim().toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "");
+
+      if (statusCadastro !== "confirmado" && statusCadastro !== "concluido") {
+        continue;
+      }
+
       const cpfCadastro = String(
         registroCadastro.linha[indiceCPFCadastro] ?? ""
       ).trim();
 
-      if (cpfCadastro && !cadastroPorCPF.has(cpfCadastro)) {
+      if (!cpfCadastro) continue;
+
+      const existente = cadastroPorCPF.get(cpfCadastro);
+      const statusExistente = existente
+        ? String(existente.linha[indiceStatusCadastro] ?? "")
+            .trim().toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "")
+        : "";
+
+      if (!existente || (statusCadastro === "concluido" && statusExistente === "confirmado")) {
         cadastroPorCPF.set(cpfCadastro, registroCadastro);
       }
     }

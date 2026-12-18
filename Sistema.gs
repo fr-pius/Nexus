@@ -3077,10 +3077,14 @@ function salvarCelaNexus(dados) {
   const arrumada = dados.arrumada === true;
   if (!["Hospedaria","Clausura"].includes(area) || !codigo) throw new Error("Área ou identificação inválida.");
   if (descricao.length > 300) throw new Error("A descrição deve ter no máximo 300 caracteres.");
-  if (ocupada && (!descricao || !dados.partida)) throw new Error("Informe a descrição (nome da pessoa) e a previsão de saída.");
+  const semPrevisao = dados.semPrevisao === true;
+  if (ocupada && !descricao) throw new Error("Informe a descrição (nome da pessoa).");
+  if (ocupada && !dados.partida && !semPrevisao) {
+    throw new Error("Informe a previsão de saída ou selecione Sem previsão.");
+  }
 
   let partida = "";
-  if (ocupada) {
+  if (ocupada && dados.partida) {
     partida = new Date(String(dados.partida) + "T12:00:00");
     if (isNaN(partida.getTime())) throw new Error("A previsão de saída não é uma data válida.");
   }

@@ -62,18 +62,61 @@
     }
 
 
-    .logo {
+    /* ALCE: apresentação inicial e presença discreta durante a navegação */
+    .logo { display: none; }
 
-      display: block;
-
-      width: min(330px, 72%);
-
-      max-height: 360px;
-
+    .alce-canto {
+      position: fixed;
+      right: 14px;
+      bottom: 14px;
+      z-index: 100;
+      width: 58px;
+      height: 58px;
       object-fit: contain;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .45s ease;
+      filter: drop-shadow(0 2px 5px rgba(27,38,52,.16));
+    }
 
-      margin: 0 auto 12px;
+    .apresentacao-alce {
+      position: fixed;
+      inset: 0;
+      z-index: 10000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #f2eee4;
+      opacity: 1;
+      transition: opacity .55s ease;
+    }
 
+    .apresentacao-alce img {
+      display: block;
+      width: min(360px, 72vw);
+      max-height: 72vh;
+      object-fit: contain;
+      animation: entradaAlce .8s ease both;
+    }
+
+    @keyframes entradaAlce {
+      from { opacity: 0; transform: scale(.82); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    body:not(.interface-pronta) .pagina { opacity: 0; }
+    .pagina { transition: opacity .45s ease; }
+    body.interface-pronta .pagina { opacity: 1; }
+    body.interface-pronta .alce-canto { opacity: .78; }
+    .apresentacao-alce.saindo { opacity: 0; pointer-events: none; }
+
+    @media (max-width: 600px) {
+      .alce-canto { width: 46px; height: 46px; right: 9px; bottom: 9px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .pagina, .alce-canto, .apresentacao-alce { transition: none; }
+      .apresentacao-alce img { animation: none; }
     }
 
 
@@ -785,6 +828,24 @@
 
 <body>
 
+  <div id="apresentacaoAlce" class="apresentacao-alce" aria-hidden="true">
+    <img src="https://fr-pius.github.io/Alce/logo_nexus.png" alt="">
+  </div>
+  <img class="alce-canto" src="https://fr-pius.github.io/Alce/logo_nexus.png" alt="ALCE — Nexus" aria-hidden="true">
+
+  <script>
+    // Apresentação breve do ALCE antes de liberar a interface.
+    window.setTimeout(function() {
+      document.body.classList.add("interface-pronta");
+      var apresentacao = document.getElementById("apresentacaoAlce");
+      if (apresentacao) {
+        apresentacao.classList.add("saindo");
+        window.setTimeout(function() {
+          apresentacao.style.display = "none";
+        }, 600);
+      }
+    }, 3000);
+  </script>
 
   <main class="pagina">
 
@@ -793,12 +854,6 @@
          ========================================================== -->
 
     <header class="cabecalho">
-
-
-      <img
-        class="logo"
-        src="https://fr-pius.github.io/Alce/logo_nexus.png"
-        alt="ALCE — Nexus">
 
 
       <div class="ornamento">

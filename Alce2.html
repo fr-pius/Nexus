@@ -759,7 +759,8 @@
     .cela-resumo::before{content:"＋";color:#8b7957;font:15px system-ui,sans-serif;width:14px;flex:none}
     .cela-linha[open]>.cela-resumo::before{content:"−"}
     .cela-nome{font:15px Georgia,serif;color:#1d3048;min-width:0;flex:1}
-    .cela-descricao-resumo{font:12px system-ui,sans-serif;color:#70695e;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:36%}
+    .cela-descricao-resumo{font:12px system-ui,sans-serif;color:#70695e;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:30%}
+    .cela-previsao-resumo{font:11px system-ui,sans-serif;color:#625d54;white-space:nowrap;flex:none}
     .cela-status{padding:4px 8px;border-radius:12px;background:#f0ede6;color:#555;font:10px system-ui,sans-serif;white-space:nowrap}
     .cela-linha.ocupada .cela-status{background:#f5e8e5;color:#8a4037}
     .cela-linha.livre-arrumada .cela-status{background:#e8f0e7;color:#426a48}
@@ -776,7 +777,7 @@
     .cela-edicao button:disabled{opacity:.55;cursor:wait}
     .quartos-mensagem{min-height:20px;margin:12px 0;color:#6d675e;font:12px system-ui,sans-serif}
     .quartos-mensagem.erro{color:#9b3f36}
-    @media(max-width:600px){.quartos-painel{padding:16px}.quartos-indicadores{grid-template-columns:1fr}.quartos-indicador{display:flex;align-items:center;justify-content:space-between}.quartos-indicador strong{font-size:20px}.cela-resumo{gap:6px;padding:8px}.cela-nome{font-size:13px}.cela-descricao-resumo{max-width:25%;font-size:10px}.cela-status{font-size:9px;padding:3px 6px}.cela-conteudo{padding-left:12px}.cela-edicao{grid-template-columns:1fr}}
+    @media(max-width:600px){.quartos-painel{padding:16px}.quartos-indicadores{grid-template-columns:1fr}.quartos-indicador{display:flex;align-items:center;justify-content:space-between}.quartos-indicador strong{font-size:20px}.cela-resumo{gap:6px;padding:8px;flex-wrap:wrap}.cela-nome{font-size:13px;flex:1 1 38%}.cela-descricao-resumo{max-width:35%;font-size:10px}.cela-previsao-resumo{font-size:10px}.cela-status{font-size:9px;padding:3px 6px}.cela-conteudo{padding-left:12px}.cela-edicao{grid-template-columns:1fr}}
 
   </style>
 
@@ -1651,11 +1652,17 @@ function enviarFeedback() {
       const descricao = document.createElement("span");
       descricao.className = "cela-descricao-resumo";
       descricao.textContent = comodo.descricao || "";
+      const previsao = document.createElement("span");
+      previsao.className = "cela-previsao-resumo";
+      previsao.textContent = ocupada
+        ? (comodo.partida ? "Saída: " + formatarDataQuartos(comodo.partida) : "Sem previsão")
+        : (comodo.arrumada ? "Arrumação concluída" : "Aguardando arrumação");
       const status = document.createElement("span");
       status.className = "cela-status";
-      status.textContent = ocupada ? "Ocupado" : comodo.arrumada ? "Livre · Arrumado" : "Livre · Pendente";
+      status.textContent = ocupada ? "Ocupado" : "Livre";
       resumo.appendChild(nome);
       resumo.appendChild(descricao);
+      resumo.appendChild(previsao);
       resumo.appendChild(status);
       linha.appendChild(resumo);
 
@@ -1665,8 +1672,9 @@ function enviarFeedback() {
       detalhes.className = "cela-detalhes";
       detalhes.textContent = (comodo.area === "Hospedaria" ? "Hospedaria" : "Clausura") +
         " · Código " + comodo.codigo +
-        (ocupada ? " · Saída prevista: " + formatarDataQuartos(comodo.partida) :
-          (comodo.arrumada ? " · Arrumação concluída." : " · Aguardando arrumação."));
+        (ocupada
+          ? (comodo.partida ? " · Saída prevista: " + formatarDataQuartos(comodo.partida) : " · Sem previsão de saída.")
+          : (comodo.arrumada ? " · Arrumação concluída." : " · Aguardando arrumação."));
       conteudo.appendChild(detalhes);
 
       if (administradorQuartos && visaoQuartosNexus === "Total") {
@@ -1727,6 +1735,22 @@ function enviarFeedback() {
         saidaLabel.appendChild(saida);
         edicao.appendChild(saidaLabel);
 
+        const semPrevisaoLabel = document.createElement("label");
+        semPrevisaoLabel.className = "check-arrumada";
+        const semPrevisao = document.createElement("input");
+        semPrevisao.type = "checkbox";
+        semPrevisao.checked = ocupada && !comodo.partida;
+        semPrevisaoLabel.appendChild(semPrevisao);
+        semPrevisaoLabel.appendChild(document.createTextNode("Sem previsão de saída"));
+        edicao.appendChild(semPrevisaoLabel);
+
+        function atualizarPrevisao() {
+          saida.disabled = semPrevisao.checked;
+          if (semPrevisao.checked) saida.value = "";
+        }
+        semPrevisao.addEventListener("change", atualizarPrevisao);
+        atualizarPrevisao();
+
         const nomeComodoLabel = document.createElement("label");
         nomeComodoLabel.className = "campo-largo";
         nomeComodoLabel.textContent = "Identificação do cômodo";
@@ -1760,7 +1784,14 @@ function enviarFeedback() {
         function atualizarCampos() {
           const estaOcupada = situacao.value === "ocupada";
           saidaLabel.style.display = estaOcupada ? "grid" : "none";
+          semPrevisaoLabel.style.display = estaOcupada ? "flex" : "none";
           arrumadaLabel.style.display = estaOcupada ? "none" : "flex";
+          if (!estaOcupada) {
+            semPrevisao.checked = false;
+            saida.disabled = false;
+          } else {
+            atualizarPrevisao();
+          }
         }
         situacao.addEventListener("change", atualizarCampos);
         atualizarCampos();
@@ -1770,10 +1801,10 @@ function enviarFeedback() {
         salvar.textContent = "Salvar alterações";
         salvar.addEventListener("click", function() {
           const estaOcupada = situacao.value === "ocupada";
-          if (estaOcupada && (!campoDescricao.value.trim() || !saida.value)) {
+          if (estaOcupada && (!campoDescricao.value.trim() || (!saida.value && !semPrevisao.checked))) {
             const aviso = document.getElementById("quartosAviso");
             aviso.className = "quartos-mensagem erro";
-            aviso.textContent = "Para marcar como ocupado, informe a descrição (nome da pessoa) e a previsão de saída.";
+            aviso.textContent = "Informe a descrição e uma previsão de saída, ou selecione Sem previsão.";
             return;
           }
           salvar.disabled = true;
@@ -1796,7 +1827,8 @@ function enviarFeedback() {
               comodo: comodo._campoNome ? comodo._campoNome.value.trim() : comodo.comodo,
               ocupada: estaOcupada,
               descricao: campoDescricao.value.trim(),
-              partida: saida.value,
+              partida: semPrevisao.checked ? "" : saida.value,
+              semPrevisao: semPrevisao.checked,
               arrumada: arrumada.checked
             });
         });

@@ -1646,9 +1646,7 @@ function enviarFeedback() {
       resumo.className = "cela-resumo";
       const nome = document.createElement("span");
       nome.className = "cela-nome";
-      nome.textContent = comodo.area === "Hospedaria"
-        ? "Hospedaria · " + comodo.comodo
-        : comodo.comodo;
+      nome.textContent = String(comodo.codigo || "").trim() + " . " + (comodo.comodo || "");
       const descricao = document.createElement("span");
       descricao.className = "cela-descricao-resumo";
       descricao.textContent = comodo.descricao || "";

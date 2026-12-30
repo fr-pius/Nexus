@@ -48,7 +48,7 @@ Funções principais: `obterSolicitacoesPendentesNexus()` e `atualizarStatusSoli
 
 A aba Cadastros reúne as consultas de cadastros de hóspedes e solicitações de hospedagem, com pesquisa por nome civil, nome religioso ou CPF. Na seção de cadastros é possível filtrar os cadastros válidos ou duplicados. A visualização inicial exibe os cadastros válidos; o filtro Todos os cadastros inclui o histórico. A duplicidade é identificada pelo CPF normalizado entre registros com Status Confirmado ou Concluído. Cadastros cancelados ou com outros Status não são considerados válidos para essa identificação, mas permanecem disponíveis para consulta.
 
-Os cadastros válidos duplicados são agrupados para comparação. Usuários autorizados podem corrigir seu Status pelo mesmo menu da avaliação de solicitações; nenhum registro é excluído, e somente a célula Status é modificada. A consulta exige a permissão específica Consultar cadastros; a alteração também exige a permissão de atualizar Status.
+Os cadastros válidos duplicados são agrupados para comparação. Usuários autorizados podem atualizar o Status de qualquer cadastro, duplicado ou não, pelo mesmo menu da avaliação de solicitações; nenhum registro é excluído, e somente a célula Status é modificada. Os cartões de informações têm altura limitada e rolagem interna, mantendo os controles de edição e Status fora da área rolável. A consulta exige a permissão específica Consultar cadastros; a alteração também exige a permissão de atualizar Status.
 
 ### Edição e inclusão manual de registros
 

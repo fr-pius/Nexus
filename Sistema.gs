@@ -2885,7 +2885,15 @@ function localizarRegistroGerenciadoNexus_(tipo, assinatura) {
   return candidatos[0];
 }
 
+function atualizarStatusCadastroNexus(assinatura, novoStatus) {
+  return atualizarStatusCadastroInternoNexus_(assinatura, novoStatus, false);
+}
+
 function atualizarStatusCadastroDuplicadoNexus(assinatura, novoStatus) {
+  return atualizarStatusCadastroInternoNexus_(assinatura, novoStatus, true);
+}
+
+function atualizarStatusCadastroInternoNexus_(assinatura, novoStatus, somenteDuplicado) {
   exigirPermissaoNexus_("consultar_cadastros");
   exigirPermissaoNexus_("atualizar_status");
   const status = String(novoStatus || "").trim();
@@ -2894,7 +2902,7 @@ function atualizarStatusCadastroDuplicadoNexus(assinatura, novoStatus) {
   bloqueio.waitLock(10000);
   try {
     const alvo = localizarRegistroGerenciadoNexus_("cadastros", assinatura);
-    if (!alvo.duplicado) throw new Error("O cadastro não está mais duplicado. Atualize a consulta.");
+    if (somenteDuplicado && !alvo.duplicado) throw new Error("O cadastro não está mais duplicado. Atualize a consulta.");
     if (alvo.status !== status) {
       alvo.fonte.aba.getRange(alvo.numeroLinha, alvo.fonte.indiceStatus + 1).setValue(status);
       SpreadsheetApp.flush();

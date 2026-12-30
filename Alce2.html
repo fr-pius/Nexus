@@ -822,6 +822,36 @@
     .quartos-mensagem.erro{color:#9b3f36}
     @media(max-width:600px){.quartos-painel{padding:16px}.quartos-indicadores{grid-template-columns:1fr}.quartos-indicador{display:flex;align-items:center;justify-content:space-between}.quartos-indicador strong{font-size:20px}.cela-resumo{gap:6px;padding:8px;flex-wrap:wrap}.cela-nome{font-size:13px;flex:1 1 38%}.cela-descricao-resumo{max-width:35%;font-size:10px}.cela-previsao-resumo{font-size:10px}.cela-status{font-size:9px;padding:3px 6px}.cela-conteudo{padding-left:12px}.cela-edicao{grid-template-columns:1fr}}
 
+
+    .cadastros-controles{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:18px 0}
+    .cadastros-controles label{display:flex;flex-direction:column;gap:6px;color:#414b58;font-size:14px}
+    .cadastros-busca{flex:1;min-width:210px}
+    .cadastros-controles input,.cadastros-controles select{padding:10px 12px;border:1px solid #d4c8ad;border-radius:4px;background:#fff;font:inherit;color:#414b58}
+    .cadastro-grupo{border:1px solid #e0d9cc;border-radius:4px;background:#fff;margin:10px 0}
+    .cadastro-grupo[open]{padding-bottom:12px}
+    .cadastro-grupo summary{cursor:pointer;padding:14px 16px;color:#414b58;overflow-wrap:anywhere}
+    .cadastro-grupo .solicitacao-card{margin:8px 12px}
+    .cadastro-duplicado{border-left:4px solid #ab7730}
+    .cadastro-resumo-status{color:#6d675e;font-size:13px;margin-left:8px}
+    .cadastro-alerta{color:#8c5a18;font-weight:700;font-size:13px;margin-left:8px}
+    .cadastros-paginacao{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:16px;flex-wrap:wrap}
+    .cadastros-paginacao button{width:auto}
+
+    .registros-tipos{display:flex;gap:8px;margin:15px 0;flex-wrap:wrap}
+    .registros-tipos button{width:auto;min-width:130px}
+    .registros-tipos .ativa{background:#485d72;color:#fff;border-color:#485d72}
+    .registro-editor{width:min(760px,94vw);max-height:90vh;overflow:auto;border:1px solid #d4c8ad;border-radius:8px;padding:22px;background:#fff;color:#414b58}
+    .registro-editor::backdrop{background:rgba(20,28,36,.55)}
+    .registro-editor h2{margin:0 0 14px}
+    .registro-editor-campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
+    .registro-editor-campos label{display:flex;flex-direction:column;gap:5px;font-size:14px}
+    .registro-editor-campos textarea,.registro-editor-campos select{padding:9px;border:1px solid #d4c8ad;border-radius:4px;color:#414b58;background:white;font:inherit;width:100%;resize:vertical;box-sizing:border-box}
+    .registro-editor-acoes{display:flex;justify-content:flex-end;gap:10px;margin-top:18px;flex-wrap:wrap}
+    .registro-editor-acoes button,.registro-editar{width:auto}
+    .registro-editar{margin-top:12px}
+    .registro-editor-msg{margin-top:10px}
+    .registros-acoes-topo{display:flex;gap:8px;flex-wrap:wrap}
+    .registros-acoes-topo button{width:auto}
   </style>
 
 </head>
@@ -855,6 +885,7 @@
 
     <nav class="menu-superior" aria-label="Navegação do Nexus">
       <button type="button" class="aba-nexus ativa" data-aba="inicio" onclick="alternarAbaNexus('inicio')">Início</button>
+      <button type="button" class="aba-nexus" data-aba="cadastros" onclick="alternarAbaNexus('cadastros')">Cadastros</button>
       <button type="button" class="aba-nexus" data-aba="quartos" onclick="alternarAbaNexus('quartos')">Quartos</button>
       <button type="button" class="aba-nexus" data-aba="total" onclick="alternarAbaNexus('total')">Total</button>
       <? if (administradorNexus) { ?>
@@ -991,6 +1022,47 @@
     </footer>
     </section>
 
+    <section id="abaCadastros" class="conteudo-aba">
+      <section class="painel">
+        <div class="solicitacoes-cabecalho">
+          <h2 id="tituloRegistrosNexus">Cadastro de hóspedes</h2>
+          <div class="registros-acoes-topo">
+            <button id="novoRegistroNexus" class="botao-secundario" type="button" hidden onclick="abrirEditorRegistroNexus()">Novo cadastro</button>
+            <button class="botao-secundario" type="button" onclick="carregarCadastrosNexus()">Atualizar</button>
+          </div>
+        </div>
+        <div class="registros-tipos" role="group" aria-label="Tipo de registro">
+          <button type="button" class="botao-secundario ativa" data-registro-tipo="cadastros" onclick="mudarTipoRegistroNexus('cadastros')">Cadastros</button>
+          <button type="button" class="botao-secundario" data-registro-tipo="solicitacoes" onclick="mudarTipoRegistroNexus('solicitacoes')">Solicitações</button>
+        </div>
+        <div class="cadastros-controles">
+          <label class="cadastros-busca" for="buscaCadastros">Pesquisar por nome ou CPF
+            <input id="buscaCadastros" type="search" placeholder="Nome civil, religioso ou CPF" oninput="filtrarCadastrosNexus()">
+          </label>
+          <label for="filtroCadastros">Exibir
+            <select id="filtroCadastros" onchange="filtrarCadastrosNexus()">
+              <option value="todos">Todos os registros</option>
+              <option value="duplicados">Duplicados</option>
+              <option value="validos" selected>Cadastros válidos</option>
+            </select>
+          </label>
+        </div>
+        <div id="mensagemCadastros" aria-live="polite"></div>
+        <div id="listaCadastros"></div>
+        <div id="paginacaoCadastros" class="cadastros-paginacao"></div>
+        <dialog id="editorRegistroNexus" class="registro-editor" aria-labelledby="tituloEditorRegistro">
+          <h2 id="tituloEditorRegistro">Editar registro</h2>
+          <form id="formRegistroNexus">
+            <div id="camposEditorRegistro" class="registro-editor-campos"></div>
+            <div id="mensagemEditorRegistro" class="registro-editor-msg" aria-live="polite"></div>
+            <div class="registro-editor-acoes">
+              <button type="button" class="botao-secundario" onclick="document.getElementById('editorRegistroNexus').close()">Cancelar</button>
+              <button id="salvarEditorRegistro" type="submit">Salvar</button>
+            </div>
+          </form>
+        </dialog>
+      </section>
+    </section>
     <section id="abaQuartos" class="conteudo-aba">
       <section class="quartos-painel">
         <div class="quartos-topo">
@@ -1016,7 +1088,7 @@
     <section id="abaPermissoes" class="conteudo-aba">
       <section class="admin-permissoes" aria-label="Gerenciamento de permissões">
         <h2>Gerenciamento de permissões</h2>
-        <p>Controle quem pode consultar chegadas, consultar solicitações e atualizar o status. A Hospedaria mantém acesso administrativo permanente.</p>
+        <p>Controle as permissões de consulta, edição, inclusão de registros e atualização de Status. A Hospedaria mantém acesso administrativo permanente.</p>
         <div id="nexusPermissoes"><div class="admin-msg">Carregando permissões…</div></div>
       </section>
     </section>
@@ -1329,7 +1401,8 @@
         .obterSolicitacoesPendentesNexus();
     }
 
-    function criarCartaoSolicitacao(solicitacao) {
+    function criarCartaoSolicitacao(solicitacao, configuracao) {
+      const config = configuracao || {};
       const cartao = document.createElement("article");
       cartao.className = "solicitacao-card";
 
@@ -1338,7 +1411,9 @@
         (solicitacao.origem === "Cadastro de Hóspedes"
           ? "solicitacao-origem-cadastro"
           : "solicitacao-origem-solicitacao");
-      origem.textContent = solicitacao.origem || "Origem não identificada";
+      origem.textContent = config.gerenciado
+        ? (solicitacao.manual ? "Inserção manual" : "Google Forms") + " · Status: " + (solicitacao.status || "Não definido")
+        : solicitacao.origem || "Origem não identificada";
       cartao.appendChild(origem);
 
       const campos = document.createElement("div");
@@ -1355,6 +1430,17 @@
         item.appendChild(valor);
         campos.appendChild(item);
       });
+
+      cartao.appendChild(campos);
+      if (config.editar) {
+        const botaoEditar = document.createElement("button");
+        botaoEditar.type = "button";
+        botaoEditar.className = "botao-secundario registro-editar";
+        botaoEditar.textContent = "Editar informações";
+        botaoEditar.onclick = () => abrirEditorRegistroNexus(solicitacao);
+        cartao.appendChild(botaoEditar);
+      }
+      if (config.somenteLeitura) return cartao;
 
       const acoes = document.createElement("div");
       acoes.className = "solicitacao-acoes";
@@ -1393,29 +1479,296 @@
         retorno.className = "solicitacao-mensagem";
         retorno.textContent = "Atualizando status...";
 
-        google.script.run
+        const chamada = google.script.run
           .withSuccessHandler(function(resposta) {
             retorno.textContent = "Status atualizado para “" + resposta.status + "”.";
             retorno.className = "solicitacao-mensagem";
             salvar.disabled = true;
             // Dá tempo para o responsável ler a confirmação e, em seguida,
             // atualiza a fila a partir da planilha, que continua sendo a fonte oficial.
-            setTimeout(carregarSolicitacoesPendentes, 1200);
+            setTimeout(() => {
+              if (config.gerenciado) carregarCadastrosNexus();
+              carregarSolicitacoesPendentes();
+            }, 1200);
           })
           .withFailureHandler(function(erro) {
             retorno.className = "solicitacao-mensagem erro";
             retorno.textContent = "Não foi possível atualizar: " + erro.message;
             salvar.disabled = false;
-          })
-          .atualizarStatusSolicitacaoNexus(solicitacao.assinatura, novoStatus);
+          });
+        if (config.duplicado) {
+          chamada.atualizarStatusCadastroDuplicadoNexus(solicitacao.assinatura, novoStatus);
+        } else {
+          chamada.atualizarStatusSolicitacaoNexus(solicitacao.assinatura, novoStatus);
+        }
       });
 
       acoes.appendChild(grupoStatus);
       acoes.appendChild(salvar);
       acoes.appendChild(retorno);
-      cartao.appendChild(campos);
       cartao.appendChild(acoes);
       return cartao;
+    }
+
+
+    // ============================================================
+    // CONSULTA E DUPLICIDADES DE CADASTROS
+    // ============================================================
+
+    let gruposCadastrosNexus = [];
+    let paginaCadastrosNexus = 0;
+    let consultaCadastrosNexus = 0;
+    let cadastrosDisponiveis = false;
+    let podeAlterarCadastros = false;
+    let podeEditarRegistros = false;
+    let podeAdicionarRegistros = false;
+    let tipoRegistrosNexus = "cadastros";
+    let camposNovoRegistro = [];
+    let esquemaNovoRegistro = "";
+    const CADASTROS_POR_PAGINA = 25;
+
+    function textoBuscaCadastroNexus(valor) {
+      return String(valor || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+    }
+
+    function montarGruposCadastrosNexus(registros) {
+      const grupos = [];
+      const porCpf = new Map();
+      registros.forEach(registro => {
+        if (registro.duplicado) {
+          let grupo = porCpf.get(registro.cpf);
+          if (!grupo) {
+            grupo = {duplicado: true, registros: []};
+            porCpf.set(registro.cpf, grupo);
+            grupos.push(grupo);
+          }
+          grupo.registros.push(registro);
+        } else {
+          grupos.push({duplicado: false, registros: [registro]});
+        }
+      });
+      const nome = grupo => grupo.registros[0].nomeCivil || grupo.registros[0].nomeReligioso || "";
+      grupos.sort((a,b) => Number(b.duplicado) - Number(a.duplicado) || nome(a).localeCompare(nome(b), "pt-BR"));
+      return grupos;
+    }
+
+    function mudarTipoRegistroNexus(tipo) {
+      if (!["cadastros", "solicitacoes"].includes(tipo)) return;
+      tipoRegistrosNexus = tipo;
+      document.querySelectorAll("[data-registro-tipo]").forEach(botao =>
+        botao.classList.toggle("ativa", botao.dataset.registroTipo === tipo));
+      document.getElementById("tituloRegistrosNexus").textContent = tipo === "cadastros" ? "Cadastro de hóspedes" : "Solicitações de hospedagem";
+      const filtro = document.getElementById("filtroCadastros");
+      filtro.querySelector('option[value="duplicados"]').hidden = tipo !== "cadastros";
+      filtro.querySelector('option[value="validos"]').hidden = tipo !== "cadastros";
+      filtro.value = tipo === "cadastros" ? "validos" : "todos";
+      document.getElementById("buscaCadastros").value = "";
+      carregarCadastrosNexus();
+    }
+
+    function carregarCadastrosNexus(notificacao) {
+      const consulta = ++consultaCadastrosNexus;
+      const msg = document.getElementById("mensagemCadastros");
+      gruposCadastrosNexus = [];
+      cadastrosDisponiveis = false;
+      podeAlterarCadastros = false;
+      podeEditarRegistros = false;
+      podeAdicionarRegistros = false;
+      document.getElementById("novoRegistroNexus").hidden = true;
+      const tipo = tipoRegistrosNexus;
+      document.getElementById("listaCadastros").replaceChildren();
+      document.getElementById("paginacaoCadastros").replaceChildren();
+      msg.className = "";
+      msg.textContent = tipo === "cadastros" ? "Consultando cadastros..." : "Consultando solicitações...";
+      google.script.run
+        .withSuccessHandler(resposta => {
+          if (consulta !== consultaCadastrosNexus) return;
+          gruposCadastrosNexus = montarGruposCadastrosNexus(resposta.registros);
+          podeAlterarCadastros = resposta.podeAlterar === true;
+          podeEditarRegistros = resposta.podeEditar === true;
+          podeAdicionarRegistros = resposta.podeAdicionar === true;
+          camposNovoRegistro = resposta.camposNovo || [];
+          esquemaNovoRegistro = resposta.esquema;
+          const novo = document.getElementById("novoRegistroNexus");
+          novo.hidden = !podeAdicionarRegistros;
+          novo.textContent = tipo === "cadastros" ? "+ Novo cadastro" : "+ Nova solicitação";
+          cadastrosDisponiveis = true;
+          filtrarCadastrosNexus();
+          if (typeof notificacao === "string" && notificacao) msg.textContent = notificacao + " · " + msg.textContent;
+        })
+        .withFailureHandler(erro => {
+          if (consulta !== consultaCadastrosNexus) return;
+          msg.className = "erro";
+          msg.textContent = "Não foi possível consultar os registros: " + erro.message;
+        })
+        .consultarRegistrosNexus(tipo);
+    }
+
+    function filtrarCadastrosNexus() {
+      paginaCadastrosNexus = 0;
+      if (cadastrosDisponiveis) renderizarCadastrosNexus();
+    }
+
+    function renderizarCadastrosNexus() {
+      const busca = textoBuscaCadastroNexus(document.getElementById("buscaCadastros").value);
+      const buscaCpf = /^[\d.\s-]+$/.test(busca) ? busca.replace(/\D/g, "") : "";
+      const filtro = document.getElementById("filtroCadastros").value;
+      const lista = document.getElementById("listaCadastros");
+      const msg = document.getElementById("mensagemCadastros");
+      const paginacao = document.getElementById("paginacaoCadastros");
+      lista.replaceChildren();
+      paginacao.replaceChildren();
+      const resultados = gruposCadastrosNexus.filter(grupo => {
+        if (filtro === "duplicados" && !grupo.duplicado) return false;
+        if (filtro === "validos" && !grupo.registros.some(r => ["confirmado","concluido"].includes(textoBuscaCadastroNexus(r.status)))) return false;
+        return !busca || grupo.registros.some(r =>
+          textoBuscaCadastroNexus(r.nomeCivil).includes(busca) ||
+          textoBuscaCadastroNexus(r.nomeReligioso).includes(busca) ||
+          (buscaCpf && (r.cpf || String(r.cpfExibicao || "").replace(/\D/g, "")).includes(buscaCpf))
+        );
+      });
+      const duplicados = gruposCadastrosNexus.filter(g => g.duplicado).length;
+      const total = resultados.reduce((n,g) => n + g.registros.length, 0);
+      msg.className = "";
+      msg.textContent = total + (total === 1 ? " registro encontrado" : " registros encontrados") +
+        (tipoRegistrosNexus === "cadastros" ? " · " + duplicados + (duplicados === 1 ? " CPF duplicado na planilha." : " CPFs duplicados na planilha.") : ".");
+      if (!resultados.length) {
+        const vazio = document.createElement("div");
+        vazio.className = "solicitacao-vazia";
+        vazio.textContent = "Nenhum registro corresponde aos filtros selecionados.";
+        lista.appendChild(vazio);
+        return;
+      }
+      const paginas = Math.ceil(resultados.length / CADASTROS_POR_PAGINA);
+      paginaCadastrosNexus = Math.min(paginaCadastrosNexus, paginas - 1);
+      resultados.slice(paginaCadastrosNexus * CADASTROS_POR_PAGINA, (paginaCadastrosNexus + 1) * CADASTROS_POR_PAGINA).forEach(grupo => {
+        const detalhes = document.createElement("details");
+        detalhes.className = "cadastro-grupo" + (grupo.duplicado ? " cadastro-duplicado" : "");
+        detalhes.open = grupo.duplicado;
+        const resumo = document.createElement("summary");
+        const registro = grupo.registros[0];
+        const nome = document.createElement("strong");
+        nome.textContent = registro.nomeCivil || registro.nomeReligioso || "Cadastro sem nome informado";
+        resumo.appendChild(nome);
+        const status = document.createElement("span");
+        status.className = grupo.duplicado ? "cadastro-alerta" : "cadastro-resumo-status";
+        status.textContent = grupo.duplicado ? grupo.registros.length + " cadastros válidos — CPF duplicado" : (registro.status || "Sem Status");
+        resumo.appendChild(status);
+        detalhes.appendChild(resumo);
+        grupo.registros.forEach(item => detalhes.appendChild(criarCartaoSolicitacao(item, {
+          gerenciado: true,
+          duplicado: grupo.duplicado,
+          editar: podeEditarRegistros,
+          somenteLeitura: !podeAlterarCadastros || (!grupo.duplicado && !!item.status)
+        })));
+        lista.appendChild(detalhes);
+      });
+      if (paginas > 1) {
+        const anterior = document.createElement("button");
+        anterior.type = "button";
+        anterior.className = "botao-secundario";
+        anterior.textContent = "Anterior";
+        anterior.disabled = paginaCadastrosNexus === 0;
+        anterior.onclick = () => {paginaCadastrosNexus--; renderizarCadastrosNexus();};
+        const indicador = document.createElement("span");
+        indicador.textContent = "Página " + (paginaCadastrosNexus + 1) + " de " + paginas;
+        const proxima = document.createElement("button");
+        proxima.type = "button";
+        proxima.className = "botao-secundario";
+        proxima.textContent = "Próxima";
+        proxima.disabled = paginaCadastrosNexus === paginas - 1;
+        proxima.onclick = () => {paginaCadastrosNexus++; renderizarCadastrosNexus();};
+        paginacao.append(anterior, indicador, proxima);
+      }
+    }
+
+
+    function abrirEditorRegistroNexus(registro) {
+      const novo = !registro;
+      if ((novo && !podeAdicionarRegistros) || (!novo && !podeEditarRegistros)) return;
+      const tipo = tipoRegistrosNexus;
+      const dialogo = document.getElementById("editorRegistroNexus");
+      const form = document.getElementById("formRegistroNexus");
+      const host = document.getElementById("camposEditorRegistro");
+      const msg = document.getElementById("mensagemEditorRegistro");
+      const salvar = document.getElementById("salvarEditorRegistro");
+      const cancelar = form.querySelector('button[type="button"]');
+      const campos = novo ? camposNovoRegistro : registro.campos;
+      const esquema = novo ? esquemaNovoRegistro : registro.esquema;
+      document.getElementById("tituloEditorRegistro").textContent =
+        novo ? (tipo === "cadastros" ? "Novo cadastro manual" : "Nova solicitação manual") : "Editar informações";
+      host.replaceChildren();
+      msg.className = "registro-editor-msg";
+      msg.textContent = "";
+      salvar.disabled = false;
+      cancelar.disabled = false;
+      const controles = [];
+      campos.filter(c => c.editavel).forEach(campo => {
+        const label = document.createElement("label");
+        label.textContent = campo.nome;
+        const entrada = document.createElement("textarea");
+        entrada.rows = campo.data ? 1 : 2;
+        entrada.value = campo.valor || "";
+        entrada.maxLength = 49000;
+        if (campo.data) entrada.placeholder = "DD/MM/AAAA";
+        label.appendChild(entrada);
+        host.appendChild(label);
+        controles.push({campo, entrada});
+      });
+      let seletorStatus = null;
+      if (novo && podeAlterarCadastros) {
+        const label = document.createElement("label");
+        label.textContent = "Status";
+        seletorStatus = document.createElement("select");
+        [""].concat(statusDisponiveis).forEach(status => {
+          const opcao = document.createElement("option");
+          opcao.value = status;
+          opcao.textContent = status || "Aguardando avaliação";
+          seletorStatus.appendChild(opcao);
+        });
+        label.appendChild(seletorStatus);
+        host.appendChild(label);
+      }
+      let enviando = false;
+      dialogo.oncancel = evento => {if (enviando) evento.preventDefault();};
+      form.onsubmit = evento => {
+        evento.preventDefault();
+        if (enviando) return;
+        const valores = controles.filter(c => novo ? c.entrada.value.trim() !== "" :
+          c.entrada.value !== (c.campo.valor || "")).map(c => ({
+            coluna: c.campo.coluna, valor: c.entrada.value
+          }));
+        if (!novo && !valores.length) {
+          dialogo.close();
+          return;
+        }
+        enviando = true;
+        salvar.disabled = true;
+        cancelar.disabled = true;
+        msg.className = "registro-editor-msg";
+        msg.textContent = "Salvando...";
+        const chamada = google.script.run.withSuccessHandler(() => {
+          enviando = false;
+          dialogo.close();
+          if (novo) {
+            document.getElementById("buscaCadastros").value = "";
+            if (tipo === "cadastros" && !(seletorStatus && ["Confirmado","Concluído"].includes(seletorStatus.value))) {
+              document.getElementById("filtroCadastros").value = "todos";
+            }
+          }
+          carregarCadastrosNexus(novo ? "Registro incluído com sucesso" : "Alterações salvas com sucesso");
+          carregarSolicitacoesPendentes();
+        }).withFailureHandler(erro => {
+          enviando = false;
+          salvar.disabled = false;
+          cancelar.disabled = false;
+          msg.className = "registro-editor-msg erro";
+          msg.textContent = erro.message || "Não foi possível salvar.";
+        });
+        if (novo) chamada.criarRegistroManualNexus(tipo, esquema, valores, seletorStatus ? seletorStatus.value : "");
+        else chamada.editarRegistroNexus(tipo, registro.assinatura, esquema, valores);
+      };
+      dialogo.showModal();
     }
 
     // ============================================================
@@ -1899,22 +2252,26 @@ function enviarFeedback() {
       if ((nome === "quartos" || nome === "total") && !quartosCarregados) carregarQuartosNexus();
       if (nome === "quartos") visaoQuartosNexus = "Global";
       if (nome === "total") visaoQuartosNexus = "Total";
-      const permitidas = ["inicio", "quartos", "total"<? if (administradorNexus) { ?>, "permissoes"<? } ?>];
+      const permitidas = ["inicio", "cadastros", "quartos", "total"<? if (administradorNexus) { ?>, "permissoes"<? } ?>];
       if (!permitidas.includes(nome)) return;
       document.querySelectorAll(".conteudo-aba").forEach(el => el.classList.remove("ativa"));
       document.querySelectorAll(".aba-nexus").forEach(el => el.classList.toggle("ativa", el.dataset.aba === nome));
       const destino = document.getElementById(
-        nome === "inicio" ? "abaInicio" : (nome === "quartos" || nome === "total") ? "abaQuartos" : "abaPermissoes"
+        nome === "inicio" ? "abaInicio" : nome === "cadastros" ? "abaCadastros" : (nome === "quartos" || nome === "total") ? "abaQuartos" : "abaPermissoes"
       );
       if (destino) destino.classList.add("ativa");
       if (nome === "quartos" || nome === "total") renderizarQuartosNexus();
+      if (nome === "cadastros") carregarCadastrosNexus();
     }
 
     <? if (administradorNexus) { ?>
     const nomesOperacoesNexus = {
       consultar_chegadas: "Consultar chegadas",
       consultar_solicitacoes: "Consultar solicitações",
-      atualizar_status: "Atualizar status das solicitações"
+      consultar_cadastros: "Consultar cadastros",
+      editar_registros: "Editar informações dos registros",
+      adicionar_registros: "Adicionar registros manualmente",
+      atualizar_status: "Atualizar status"
     };
     function carregarPermissoesNexus() {
       const host = document.getElementById("nexusPermissoes");

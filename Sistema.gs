@@ -312,16 +312,9 @@ function obterListaChegadasInterno_(mes) {
   // LEITURA DOS DADOS
   // ==========================================================
 
-  const dadosCadastro =
-    abaCadastro
-      .getDataRange()
-      .getValues();
-
-  const dadosSolicitacoes =
-    abaSolicitacoes
-      .getDataRange()
-      .getValues();
-
+  const fontes = lerFontesRegistrosNexus_(planilha);
+  const dadosCadastro = juntarDadosRegistrosNexus_(fontes, "cadastros");
+  const dadosSolicitacoes = juntarDadosRegistrosNexus_(fontes, "solicitacoes");
 
   if (
     dadosCadastro.length === 0 ||
@@ -649,22 +642,22 @@ function obterListaChegadasInterno_(mes) {
 
       const statusCadastro = String(
         registroCadastro.linha[indiceStatusCadastro] ?? ""
-      ).trim().toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "");
+      ).trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
       if (statusCadastro !== "confirmado" && statusCadastro !== "concluido") {
         continue;
       }
 
-      const cpfCadastro = String(
-        registroCadastro.linha[indiceCPFCadastro] ?? ""
-      ).trim();
+      const valorCpfCadastro = registroCadastro.linha[indiceCPFCadastro];
+      const cpfCadastro = normalizarCpfCadastroNexus_(valorCpfCadastro) ||
+        String(valorCpfCadastro ?? "").trim();
 
       if (!cpfCadastro) continue;
 
       const existente = cadastroPorCPF.get(cpfCadastro);
       const statusExistente = existente
         ? String(existente.linha[indiceStatusCadastro] ?? "")
-            .trim().toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "")
+            .trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
         : "";
 
       if (!existente || (statusCadastro === "concluido" && statusExistente === "confirmado")) {
@@ -740,12 +733,9 @@ function obterListaChegadasInterno_(mes) {
       // CPF ATUALIZADO
       // ======================================================
 
-      const cpf =
-        String(
-          linhaSolicitacao[
-            indiceCPFSolicitacao
-          ] ?? ""
-        ).trim();
+      const valorCpfSolicitacao = linhaSolicitacao[indiceCPFSolicitacao];
+      const cpf = normalizarCpfCadastroNexus_(valorCpfSolicitacao) ||
+        String(valorCpfSolicitacao ?? "").trim();
 
 
 
@@ -991,7 +981,7 @@ function criarRegistroAtualizado(
 
     const correspondencia =
       valor.match(
-        /^([A-Z]+)\.\s*(.*)$/i
+        /^([A-Z]+)\.\s*([\s\S]*)$/i
       );
 
 
@@ -2581,25 +2571,8 @@ function obterSolicitacoesPendentesNexus() {
   exigirPermissaoNexus_("consultar_solicitacoes");
 
   const planilha = SpreadsheetApp.getActiveSpreadsheet();
-  const nomesAbas = [
-    "Cadastro de Hóspedes",
-    "Solicitação de Hospedagem"
-  ];
   const pendentes = [];
-
-  // Carrega cada aba uma única vez e reutiliza os dados tanto para
-  // identificar colunas de data quanto para montar a lista pendente.
-  const dadosAbas = nomesAbas.map(function(nomeAba) {
-    const aba = planilha.getSheetByName(nomeAba);
-    if (!aba) {
-      throw new Error('A aba "' + nomeAba + '" não foi encontrada.');
-    }
-    return {
-      nomeAba: nomeAba,
-      aba: aba,
-      dados: aba.getDataRange().getValues()
-    };
-  });
+  const dadosAbas = lerFontesRegistrosNexus_(planilha);
 
   const colunasData = obterIndicesColunasDataNexus_(
     dadosAbas.map(function(item) {
@@ -2685,19 +2658,9 @@ function atualizarStatusSolicitacaoNexus(assinatura, novoStatus) {
   bloqueio.waitLock(10000);
   try {
     const planilha = SpreadsheetApp.getActiveSpreadsheet();
-    const nomesAbas = [
-      "Cadastro de Hóspedes",
-      "Solicitação de Hospedagem"
-    ];
     const correspondencias = [];
-
-    nomesAbas.forEach(function(nomeAba) {
-      const aba = planilha.getSheetByName(nomeAba);
-      if (!aba) {
-        throw new Error('A aba "' + nomeAba + '" não foi encontrada.');
-      }
-
-      const dados = aba.getDataRange().getValues();
+    lerFontesRegistrosNexus_(planilha).forEach(function(fonte) {
+      const {aba, nomeAba, dados} = fonte;
       if (!dados || dados.length < 2) return;
 
       const colunas = localizarColunas(dados[0]);
@@ -2754,6 +2717,306 @@ function atualizarStatusSolicitacaoNexus(assinatura, novoStatus) {
   }
 }
 
+// ============================================================
+// NEXUS — CONSULTA E DUPLICIDADES DE CADASTROS
+// ============================================================
+
+const NEXUS_FONTES_REGISTROS = {
+  cadastros: {formulario: "Cadastro de Hóspedes", manual: "Cadastros Manuais", permissao: "consultar_cadastros"},
+  solicitacoes: {formulario: "Solicitação de Hospedagem", manual: "Solicitações Manuais", permissao: "consultar_solicitacoes"}
+};
+
+function configRegistrosNexus_(tipo) {
+  if (tipo !== "cadastros" && tipo !== "solicitacoes") throw new Error("Tipo de registro inválido.");
+  return NEXUS_FONTES_REGISTROS[tipo];
+}
+
+function lerFontesRegistrosNexus_(planilha) {
+  const fontes = [];
+  Object.keys(NEXUS_FONTES_REGISTROS).forEach(tipo => {
+    const config = configRegistrosNexus_(tipo);
+    const original = planilha.getSheetByName(config.formulario);
+    if (!original) throw new Error('A aba "' + config.formulario + '" não foi encontrada.');
+    const dados = original.getDataRange().getValues();
+    const cabecalho = dados[0] || [];
+    const indiceStatus = localizarColunas(cabecalho)[campo("Status")];
+    if (indiceStatus === undefined || indiceStatus < 1) {
+      throw new Error('A coluna Status não foi encontrada na aba "' + config.formulario + '".');
+    }
+    const esquema = cabecalho.slice(0, indiceStatus + 1).map(campo);
+    fontes.push({tipo, nomeAba: config.formulario, aba: original, dados, indiceStatus, manual: false});
+    const manual = planilha.getSheetByName(config.manual);
+    if (!manual) return;
+    const dadosManuais = manual.getDataRange().getValues();
+    const cabecalhoManual = dadosManuais[0] || [];
+    if (JSON.stringify(cabecalhoManual.slice(0, indiceStatus + 1).map(campo)) !== JSON.stringify(esquema)) {
+      throw new Error('Os cabeçalhos de "' + config.manual + '" não correspondem aos de "' + config.formulario + '".');
+    }
+    fontes.push({tipo, nomeAba: config.manual, aba: manual, dados: dadosManuais, indiceStatus, manual: true});
+  });
+  return fontes;
+}
+
+function juntarDadosRegistrosNexus_(fontes, tipo) {
+  const selecionadas = fontes.filter(f => f.tipo === tipo);
+  const original = selecionadas[0];
+  return [original.dados[0]].concat(...selecionadas.map(f => f.dados.slice(1)));
+}
+
+function podeOperacaoNexus_(operacao) {
+  try {
+    exigirPermissaoNexus_(operacao);
+    return true;
+  } catch (erro) {
+    return false;
+  }
+}
+
+function indiceParaLetraNexus_(indice) {
+  let numero = indice + 1;
+  let letra = "";
+  while (numero > 0) {
+    numero--;
+    letra = String.fromCharCode(65 + numero % 26) + letra;
+    numero = Math.floor(numero / 26);
+  }
+  return letra;
+}
+
+function normalizarCpfCadastroNexus_(valor) {
+  if (typeof valor === "number") {
+    if (!Number.isSafeInteger(valor) || valor < 0 || valor > 99999999999) return "";
+    valor = String(valor).padStart(11, "0");
+  }
+  const texto = String(valor == null ? "" : valor).trim();
+  if (!/^[\d.\s-]+$/.test(texto)) return "";
+  const cpf = texto.replace(/\D/g, "");
+  return /^\d{11}$/.test(cpf) && !/^(\d)\1{10}$/.test(cpf) ? cpf : "";
+}
+
+function cadastroValidoNexus_(status) {
+  const normalizado = String(status || "").trim().toLowerCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  return normalizado === "confirmado" || normalizado === "concluido";
+}
+
+function camposRegistroNexus_(cabecalho, indiceStatus, linha) {
+  const campos = [];
+  const colunasData = obterIndicesColunasDataNexus_([cabecalho]);
+  for (let c = 0; c < indiceStatus; c++) {
+    const nome = String(cabecalho[c] || "").trim();
+    if (nome) campos.push({
+      nome: nome, coluna: c, valor: linha ? nexusValorParaInterface(linha[c]) : "",
+      editavel: c > 0, data: colunasData.has(c)
+    });
+  }
+  return campos;
+}
+
+function lerRegistrosGerenciadosNexus_(tipo) {
+  configRegistrosNexus_(tipo);
+  const fontes = lerFontesRegistrosNexus_(SpreadsheetApp.getActiveSpreadsheet());
+  const colunasData = obterIndicesColunasDataNexus_(fontes.map(f => f.dados[0]));
+  const registros = [];
+  const validosPorCpf = new Map();
+  const fontesTipo = fontes.filter(f => f.tipo === tipo);
+  for (const fonte of fontesTipo) {
+    const {dados, indiceStatus, nomeAba, manual} = fonte;
+    const cabecalho = dados[0];
+    const colunas = localizarColunas(cabecalho);
+    const indiceCpf = colunas[campo("CPF")];
+    if (indiceCpf === undefined) throw new Error('A coluna CPF não foi encontrada em "' + nomeAba + '".');
+    const esquema = nexusAssinaturaLinha(cabecalho.slice(0, indiceStatus + 1), tipo);
+    for (let i = 1; i < dados.length; i++) {
+      const original = dados[i];
+      if (original[0] == null || String(original[0]).trim() === "") continue;
+      const registro = criarRegistroAtualizado(original, indiceStatus, colunasData);
+      if (!registro) continue;
+      const linha = registro.linha;
+      const cpf = normalizarCpfCadastroNexus_(linha[indiceCpf]);
+      const status = String(original[indiceStatus] == null ? "" : original[indiceStatus]).trim();
+      const civil = nexusValorParaInterface(linha[colunas[campo(tipo === "cadastros" ? "Nome civil completo" : "Nome")]]);
+      const religioso = nexusValorParaInterface(linha[colunas[campo("Nome religioso")]]);
+      const item = {
+        numeroLinha: i + 1, assinatura: nexusAssinaturaLinha(original, nomeAba),
+        origem: nomeAba, manual: manual, cpf: cpf, cpfExibicao: nexusValorParaInterface(linha[indiceCpf]),
+        nomeCivil: civil, nomeReligioso: religioso, status: status,
+        campos: camposRegistroNexus_(cabecalho, indiceStatus, linha),
+        esquema: esquema, fonte: fonte
+      };
+      registros.push(item);
+      if (tipo === "cadastros" && cpf && cadastroValidoNexus_(status)) {
+        validosPorCpf.set(cpf, (validosPorCpf.get(cpf) || 0) + 1);
+      }
+    }
+  }
+  registros.forEach(item => {
+    item.duplicado = tipo === "cadastros" && cadastroValidoNexus_(item.status) && !!item.cpf &&
+      (validosPorCpf.get(item.cpf) || 0) > 1;
+  });
+  const modelo = fontesTipo[0];
+  return {
+    modelo: modelo, registros: registros,
+    esquema: nexusAssinaturaLinha(modelo.dados[0].slice(0, modelo.indiceStatus + 1), tipo)
+  };
+}
+
+function consultarRegistrosNexus(tipo) {
+  const config = configRegistrosNexus_(tipo);
+  exigirPermissaoNexus_(config.permissao);
+  const dados = lerRegistrosGerenciadosNexus_(tipo);
+  return {
+    podeAlterar: podeOperacaoNexus_("atualizar_status"),
+    podeEditar: podeOperacaoNexus_("editar_registros"),
+    podeAdicionar: podeOperacaoNexus_("adicionar_registros"),
+    esquema: dados.esquema,
+    camposNovo: camposRegistroNexus_(dados.modelo.dados[0], dados.modelo.indiceStatus, null)
+      .filter(c => c.editavel),
+    registros: dados.registros.map(({numeroLinha, fonte, ...item}) => item)
+  };
+}
+
+function localizarRegistroGerenciadoNexus_(tipo, assinatura) {
+  if (typeof assinatura !== "string" || !assinatura) throw new Error("Registro inválido. Atualize a consulta.");
+  const candidatos = lerRegistrosGerenciadosNexus_(tipo).registros.filter(item => item.assinatura === assinatura);
+  if (candidatos.length !== 1) {
+    throw new Error("O registro foi alterado ou não pode ser identificado de forma inequívoca. Atualize a consulta.");
+  }
+  return candidatos[0];
+}
+
+function atualizarStatusCadastroDuplicadoNexus(assinatura, novoStatus) {
+  exigirPermissaoNexus_("consultar_cadastros");
+  exigirPermissaoNexus_("atualizar_status");
+  const status = String(novoStatus || "").trim();
+  if (!NEXUS_STATUS_VALIDOS.includes(status)) throw new Error("Status inválido.");
+  const bloqueio = LockService.getScriptLock();
+  bloqueio.waitLock(10000);
+  try {
+    const alvo = localizarRegistroGerenciadoNexus_("cadastros", assinatura);
+    if (!alvo.duplicado) throw new Error("O cadastro não está mais duplicado. Atualize a consulta.");
+    if (alvo.status !== status) {
+      alvo.fonte.aba.getRange(alvo.numeroLinha, alvo.fonte.indiceStatus + 1).setValue(status);
+      SpreadsheetApp.flush();
+    }
+    return {sucesso: true, status: status, origem: alvo.origem};
+  } finally {
+    bloqueio.releaseLock();
+  }
+}
+
+function validarValoresRegistrosNexus_(campos, valores) {
+  if (!Array.isArray(valores) || valores.length > campos.length) throw new Error("Campos inválidos.");
+  const permitidos = new Map(campos.filter(c => c.editavel).map(c => [c.coluna, c]));
+  const recebidos = new Set();
+  return valores.map(item => {
+    if (!item || !Number.isInteger(item.coluna) || typeof item.valor !== "string" ||
+        !permitidos.has(item.coluna) || recebidos.has(item.coluna)) {
+      throw new Error("Campo inválido ou repetido.");
+    }
+    recebidos.add(item.coluna);
+    const campo = permitidos.get(item.coluna);
+    const valor = item.valor.trim();
+    if (valor.length > 49000) throw new Error("Valor muito longo no campo " + campo.nome + ".");
+    if (campo.data && valor && !converterTextoParaData(valor)) {
+      throw new Error("Data inválida no campo " + campo.nome + ". Use DD/MM/AAAA.");
+    }
+    return {campo, valor};
+  });
+}
+
+function editarRegistroNexus(tipo, assinatura, esquema, alteracoes) {
+  exigirPermissaoNexus_(configRegistrosNexus_(tipo).permissao);
+  exigirPermissaoNexus_("editar_registros");
+  const bloqueio = LockService.getScriptLock();
+  bloqueio.waitLock(10000);
+  try {
+    const alvo = localizarRegistroGerenciadoNexus_(tipo, assinatura);
+    if (alvo.esquema !== esquema) throw new Error("Os campos foram alterados. Atualize a consulta.");
+    const valores = validarValoresRegistrosNexus_(alvo.campos, alteracoes);
+    const comandos = valores.filter(v => v.valor !== String(v.campo.valor || "").trim())
+      .map(v => indiceParaLetraNexus_(v.campo.coluna) + ". " + v.valor);
+    if (!comandos.length) return {sucesso: true, quantidade: 0};
+    const aba = alvo.fonte.aba;
+    const indiceStatus = alvo.fonte.indiceStatus;
+    const faixa = aba.getRange(alvo.numeroLinha, 1, 1, aba.getLastColumn());
+    const linha = faixa.getValues()[0];
+    const formulas = faixa.getFormulas()[0];
+    if (nexusAssinaturaLinha(linha, alvo.origem) !== assinatura) {
+      throw new Error("O registro foi alterado. Atualize a consulta.");
+    }
+    // Anexa depois do último conteúdo ou fórmula da linha, preservando inclusive comandos anteriores.
+    let ultima = indiceStatus;
+    for (let c = indiceStatus + 1; c < linha.length; c++) {
+      if (formulas[c] || (linha[c] !== "" && linha[c] != null)) ultima = c;
+    }
+    const primeira = ultima + 2;
+    const necessarias = primeira + comandos.length - 1;
+    const maxColunas = aba.getMaxColumns();
+    if (necessarias > maxColunas) aba.insertColumnsAfter(maxColunas, necessarias - maxColunas);
+    aba.getRange(alvo.numeroLinha, primeira, 1, comandos.length).setValues([comandos]);
+    SpreadsheetApp.flush();
+    return {sucesso: true, quantidade: comandos.length};
+  } finally {
+    bloqueio.releaseLock();
+  }
+}
+
+function criarRegistroManualNexus(tipo, esquema, valores, novoStatus) {
+  const config = configRegistrosNexus_(tipo);
+  exigirPermissaoNexus_(config.permissao);
+  exigirPermissaoNexus_("adicionar_registros");
+  const status = String(novoStatus || "").trim();
+  if (status) {
+    exigirPermissaoNexus_("atualizar_status");
+    if (!NEXUS_STATUS_VALIDOS.includes(status)) throw new Error("Status inválido.");
+  }
+  const bloqueio = LockService.getScriptLock();
+  bloqueio.waitLock(10000);
+  try {
+    const dados = lerRegistrosGerenciadosNexus_(tipo);
+    if (dados.esquema !== esquema) throw new Error("Os campos foram alterados. Atualize a consulta.");
+    const modelo = dados.modelo;
+    const cabecalho = modelo.dados[0].slice(0, modelo.indiceStatus + 1);
+    const campos = camposRegistroNexus_(cabecalho, modelo.indiceStatus, null);
+    const recebidos = validarValoresRegistrosNexus_(campos, valores);
+    const linha = Array(cabecalho.length).fill("");
+    linha[0] = new Date();
+    linha[modelo.indiceStatus] = status;
+    recebidos.forEach(v => {
+      // A planilha deve receber texto literal, nunca fórmulas introduzidas por um formulário.
+      linha[v.campo.coluna] = v.campo.data && v.valor
+        ? converterTextoParaData(v.valor)
+        : (/^[=']/.test(v.valor) ? "'" + v.valor : v.valor);
+    });
+    const colunas = localizarColunas(cabecalho);
+    const camposIdentidade = ["CPF", "Nome", "Nome civil completo", "Nome religioso"];
+    if (!camposIdentidade.some(nome => String(linha[colunas[campo(nome)]] || "").trim())) {
+      throw new Error("Informe pelo menos o nome ou CPF do hóspede.");
+    }
+    const planilha = SpreadsheetApp.getActiveSpreadsheet();
+    let aba = planilha.getSheetByName(config.manual);
+    if (!aba) {
+      aba = planilha.insertSheet(config.manual);
+      if (cabecalho.length > aba.getMaxColumns()) {
+        aba.insertColumnsAfter(aba.getMaxColumns(), cabecalho.length - aba.getMaxColumns());
+      }
+      aba.getRange(1, 1, 1, cabecalho.length).setValues([cabecalho]);
+    }
+    const numeroLinha = aba.getLastRow() + 1;
+    if (numeroLinha > aba.getMaxRows()) aba.insertRowsAfter(aba.getMaxRows(), numeroLinha - aba.getMaxRows());
+    // Campos de texto, em especial CPF e telefone, devem conservar zeros iniciais.
+    const intervalo = aba.getRange(numeroLinha, 1, 1, linha.length);
+    const formatos = linha.map((v,i) => v instanceof Date ? (i === 0 ? "dd/mm/yyyy hh:mm:ss" : "dd/mm/yyyy hh:mm") : "@");
+    intervalo.setNumberFormats([formatos]);
+    intervalo.setValues([linha]);
+    SpreadsheetApp.flush();
+    return {sucesso: true, origem: config.manual, status: status};
+  } finally {
+    bloqueio.releaseLock();
+  }
+}
+
 /**
  * Verifica a autorização no cadastro central de acessos.
  * A identidade vem exclusivamente da sessão Google no servidor.
@@ -2763,6 +3026,9 @@ const NEXUS_ADMIN_EMAIL = "hospedaria@mosteirodasantacruz.org.br";
 const NEXUS_OPERACOES_PERMISSAO = [
   "consultar_chegadas",
   "consultar_solicitacoes",
+  "consultar_cadastros",
+  "editar_registros",
+  "adicionar_registros",
   "atualizar_status"
 ];
 
@@ -2806,24 +3072,37 @@ function salvarPermissaoNexus(operacao, emailInformado, autorizado) {
   const op = String(operacao || "").trim();
   const email = String(emailInformado || "").trim().toLowerCase();
   if (!NEXUS_OPERACOES_PERMISSAO.includes(op)) throw new Error("Operação inválida.");
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) throw new Error("Informe um e-mail válido.");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Informe um e-mail válido.");
   if (email === NEXUS_ADMIN_EMAIL && autorizado !== true) throw new Error("A permissão da Hospedaria não pode ser removida.");
-  const aba = obterAbaPermissoesNexus_();
-  const cabecalhos = aba.getRange(1,1,1,aba.getLastColumn()).getDisplayValues()[0];
-  const idx = cabecalhos.findIndex(h => String(h || "").trim() === op);
-  if (idx < 0) throw new Error("A coluna da operação não existe na aba Permissoes.");
-  const ultima = Math.max(aba.getLastRow(),2);
-  const valores = aba.getRange(2,idx+1,ultima-1,1).getDisplayValues().map(r=>String(r[0]||"").trim().toLowerCase());
-  const pos = valores.indexOf(email);
-  if (autorizado === true && pos < 0) {
-    const vazio = valores.findIndex(v=>!v);
-    const linha = vazio >= 0 ? vazio+2 : aba.getLastRow()+1;
-    aba.getRange(linha,idx+1).setValue(email);
-  } else if (autorizado !== true && pos >= 0) {
-    aba.getRange(pos+2,idx+1).clearContent();
+  const bloqueio = LockService.getScriptLock();
+  bloqueio.waitLock(10000);
+  try {
+    const aba = obterAbaPermissoesNexus_();
+    const ultimaColuna = aba.getLastColumn();
+    const cabecalhos = ultimaColuna ? aba.getRange(1,1,1,ultimaColuna).getDisplayValues()[0] : [];
+    let idx = cabecalhos.findIndex(h => String(h || "").trim() === op);
+    if (idx < 0 && ["consultar_cadastros", "editar_registros", "adicionar_registros"].includes(op) && autorizado === true) {
+      // Cria a nova coluna somente na primeira concessão administrativa.
+      idx = ultimaColuna;
+      if (idx + 1 > aba.getMaxColumns()) aba.insertColumnsAfter(aba.getMaxColumns(), 1);
+      aba.getRange(1, idx + 1).setValue(op);
+    }
+    if (idx < 0) throw new Error("A coluna da operação não existe na aba Permissoes.");
+    const ultima = Math.max(aba.getLastRow(),2);
+    const valores = aba.getRange(2,idx+1,ultima-1,1).getDisplayValues().map(r=>String(r[0]||"").trim().toLowerCase());
+    const pos = valores.indexOf(email);
+    if (autorizado === true && pos < 0) {
+      const vazio = valores.findIndex(v=>!v);
+      const linha = vazio >= 0 ? vazio+2 : aba.getLastRow()+1;
+      aba.getRange(linha,idx+1).setValue(email);
+    } else if (autorizado !== true && pos >= 0) {
+      aba.getRange(pos+2,idx+1).clearContent();
+    }
+    SpreadsheetApp.flush();
+    return {ok:true};
+  } finally {
+    bloqueio.releaseLock();
   }
-  SpreadsheetApp.flush();
-  return {ok:true};
 }
 
 function exigirPermissaoNexus_(operacao) {

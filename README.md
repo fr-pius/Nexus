@@ -1,6 +1,6 @@
 # Nexus — ALCE
 
-Sistema de apoio à Hospedaria do Mosteiro da Santa Cruz. O Nexus centraliza as consultas de chegadas, a avaliação de solicitações de hospedagem, o acompanhamento dos cômodos e a administração de permissões.
+Sistema de apoio à Hospedaria do Mosteiro da Santa Cruz. O Nexus centraliza as consultas de chegadas, a avaliação de solicitações de hospedagem, a consulta de cadastros de hóspedes, o acompanhamento dos cômodos e a administração de permissões.
 
 **Estado documentado em 30/12/2026:** versão 0.9, conforme a constante `SISTEMA` em `Sistema.gs`. Este documento descreve o código existente na branch `main` e serve como ponto de partida para retomar o desenvolvimento, inclusive em novos chats.
 
@@ -18,7 +18,7 @@ Sistema de apoio à Hospedaria do Mosteiro da Santa Cruz. O Nexus centraliza as 
 | Arquivo | Responsabilidade |
 | --- | --- |
 | [Sistema.gs](Sistema.gs) | Lógica do servidor, consultas, solicitações, quartos, permissões, impressão e utilitários. |
-| [Alce2.html](Alce2.html) | Interface web principal: Início, Quartos, Total e Permissões. |
+| [Alce2.html](Alce2.html) | Interface web principal: Início, Cadastros, Quartos, Total e Permissões. |
 | [FolhaChegadas.html](FolhaChegadas.html) | Folha de chegadas formatada para impressão em A4. |
 | [Alce.html](Alce.html) | Recurso de imagem legado do ALCE. |
 | [mapa.html](mapa.html) | Protótipo visual e interativo do mapa do Mosteiro. |
@@ -44,6 +44,22 @@ O servidor confere novamente a identidade do registro antes de atualizar o Statu
 
 Funções principais: `obterSolicitacoesPendentesNexus()` e `atualizarStatusSolicitacaoNexus()`.
 
+### Cadastros
+
+A aba Cadastros reúne as consultas de cadastros de hóspedes e solicitações de hospedagem, com pesquisa por nome civil, nome religioso ou CPF. Na seção de cadastros é possível filtrar os cadastros válidos ou duplicados. A visualização inicial exibe os cadastros válidos; o filtro Todos os cadastros inclui o histórico. A duplicidade é identificada pelo CPF normalizado entre registros com Status Confirmado ou Concluído. Cadastros cancelados ou com outros Status não são considerados válidos para essa identificação, mas permanecem disponíveis para consulta.
+
+Os cadastros válidos duplicados são agrupados para comparação. Usuários autorizados podem corrigir seu Status pelo mesmo menu da avaliação de solicitações; nenhum registro é excluído, e somente a célula Status é modificada. A consulta exige a permissão específica Consultar cadastros; a alteração também exige a permissão de atualizar Status.
+
+### Edição e inclusão manual de registros
+
+O editor de cadastros e solicitações exibe os valores atualizados dos campos e grava somente as alterações solicitadas como comandos virtuais, acrescentados após o último conteúdo da linha (por exemplo, `D. Novo valor`). As respostas originais, o carimbo de data/hora e a coluna Status não são regravados por esse editor. O Status continua sujeito às operações administrativas próprias.
+
+A inclusão manual usa o mesmo esquema de campos dos formulários, mas grava em abas separadas na mesma planilha: **Cadastros Manuais** e **Solicitações Manuais**. Cada aba é criada na primeira inclusão correspondente, com cabeçalhos equivalentes à aba de origem. O carimbo de data/hora é gerado automaticamente. O registro pode ficar pendente de avaliação ou receber Status na inclusão, quando autorizado.
+
+As quatro abas são lidas conjuntamente nas consultas de chegadas, na associação de cadastro e solicitação pelo CPF, na avaliação de pendências e na consulta de registros. Duplicidades de cadastros válidos são detectadas inclusive entre o Google Forms e a inclusão manual. A interface distingue a origem dos registros. Os cabeçalhos das abas manuais devem permanecer alinhados com os dos formulários.
+
+Permissões específicas: Consultar cadastros, Consultar solicitações, Editar informações dos registros, Adicionar registros manualmente e Atualizar Status. A edição e a inclusão também exigem a permissão de consulta do respectivo tipo de registro.
+
 ### Quartos e Total
 
 - **Quartos:** cômodos ativos, com visões Global, Hospedaria e Clausura.
@@ -68,6 +84,7 @@ Também existem funções legadas de integração com o menu da planilha e de re
 - Preservar os dados existentes durante inicializações e migrações do cadastro de cômodos.
 - Não sobrescrever a coluna Ativa durante a edição ordinária de um cômodo.
 - Não utilizar dados fictícios nas planilhas de produção.
+- Registrar novas inclusões manuais em abas próprias e preservar as respostas originais dos formulários.
 
 ## 5. Autenticação e autorização
 

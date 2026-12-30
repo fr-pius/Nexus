@@ -761,8 +761,8 @@
     }
 
 
-    .menu-superior{display:flex;align-items:center;gap:8px;margin:0 0 22px;padding:0 0 10px;border-bottom:1px solid #d4c8ad}
-    .aba-nexus{width:auto;min-width:110px;padding:10px 20px;border:1px solid transparent;border-radius:4px;background:transparent;color:#465367;font:15px Georgia,serif;cursor:pointer}
+    .menu-superior{display:flex;align-items:center;gap:8px;overflow-x:auto;margin:0 0 22px;padding:0 0 10px;border-bottom:1px solid #d4c8ad}
+    .aba-nexus{width:auto;min-width:110px;flex-shrink:0;padding:10px 20px;border:1px solid transparent;border-radius:4px;background:transparent;color:#465367;font:15px Georgia,serif;cursor:pointer}
     .aba-nexus:hover{background:#e9e2d4;color:#1d3048}
     .aba-nexus.ativa{background:#1d3048;border-color:#1d3048;color:#fff}
     .conteudo-aba{display:none}
@@ -857,6 +857,19 @@
     .registro-editor-msg{margin-top:10px}
     .registros-acoes-topo{display:flex;gap:8px;flex-wrap:wrap}
     .registros-acoes-topo button{width:auto}
+
+    .abastecimento-topo{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    .abastecimento-topo h2{margin-bottom:0}
+    .abastecimento-topo button{width:auto}
+    .abastecimento-filtro{display:flex;flex-direction:column;gap:6px;max-width:480px;margin:18px 0;color:#414b58;font-size:14px}
+    .abastecimento-filtro[hidden]{display:none}
+    .abastecimento-filtro input{font:inherit;padding:10px 12px;border:1px solid #d4c8ad;border-radius:4px;width:100%;box-sizing:border-box;color:#414b58;background:#fff}
+    .abastecimento-lista{overflow-x:auto}
+    .abastecimento-tabela{border-collapse:collapse;width:100%;font-size:14px;text-align:left}
+    .abastecimento-tabela th,.abastecimento-tabela td{padding:10px 12px;border-bottom:1px solid #e0d9cc;vertical-align:top;overflow-wrap:anywhere}
+    .abastecimento-tabela th{background:#f1ece1;color:#1d3048;white-space:nowrap}
+    .abastecimento-tabela td:nth-child(5){text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+    .abastecimento-tabela td:nth-child(1),.abastecimento-tabela td:nth-child(2),.abastecimento-tabela td:nth-child(6){white-space:nowrap}
   </style>
 
 </head>
@@ -893,6 +906,7 @@
       <button type="button" class="aba-nexus" data-aba="cadastros" onclick="alternarAbaNexus('cadastros')">Cadastros</button>
       <button type="button" class="aba-nexus" data-aba="quartos" onclick="alternarAbaNexus('quartos')">Quartos</button>
       <button type="button" class="aba-nexus" data-aba="total" onclick="alternarAbaNexus('total')">Total</button>
+      <button type="button" class="aba-nexus" data-aba="abastecimento" onclick="alternarAbaNexus('abastecimento')">Abastecimento</button>
       <? if (administradorNexus) { ?>
       <button type="button" class="aba-nexus" data-aba="permissoes" onclick="alternarAbaNexus('permissoes')">Permissões</button>
       <? } ?>
@@ -1086,6 +1100,21 @@
         </div>
         <div id="quartosAviso" class="quartos-mensagem" aria-live="polite">Carregando celas…</div>
         <div id="quartosLista" class="quartos-lista"></div>
+      </section>
+    </section>
+
+    <section id="abaAbastecimento" class="conteudo-aba">
+      <section class="painel">
+        <div class="abastecimento-topo">
+          <h2>Abastecimento da Hospedaria</h2>
+          <button class="botao-secundario" type="button" onclick="carregarAbastecimentoNexus()">Atualizar</button>
+        </div>
+        <label class="abastecimento-filtro" id="filtroAbastecimentoNexus" for="buscaAbastecimentoNexus" hidden>
+          Pesquisar por item ou categoria
+          <input id="buscaAbastecimentoNexus" type="search" placeholder="Pesquisar consumo" oninput="renderizarAbastecimentoNexus()">
+        </label>
+        <div id="mensagemAbastecimentoNexus" aria-live="polite"></div>
+        <div id="listaAbastecimentoNexus" class="abastecimento-lista"></div>
       </section>
     </section>
 
@@ -2258,20 +2287,102 @@ function enviarFeedback() {
       return data.toLocaleDateString("pt-BR", {timeZone:"UTC"});
     }
 
+    // ============================================================
+    // ABASTECIMENTO — CONSULTA SEM EDIÇÃO
+    // ============================================================
+    let dadosAbastecimentoNexus = null;
+    let consultaAbastecimentoNexus = 0;
+
+    function carregarAbastecimentoNexus() {
+      const consulta = ++consultaAbastecimentoNexus;
+      const msg = document.getElementById("mensagemAbastecimentoNexus");
+      const lista = document.getElementById("listaAbastecimentoNexus");
+      dadosAbastecimentoNexus = null;
+      lista.replaceChildren();
+      document.getElementById("filtroAbastecimentoNexus").hidden = true;
+      msg.className = "";
+      msg.textContent = "Consultando abastecimento...";
+      google.script.run
+        .withSuccessHandler(resposta => {
+          if (consulta !== consultaAbastecimentoNexus) return;
+          dadosAbastecimentoNexus = resposta;
+          document.getElementById("filtroAbastecimentoNexus").hidden = !resposta.registros.length;
+          renderizarAbastecimentoNexus();
+        })
+        .withFailureHandler(erro => {
+          if (consulta !== consultaAbastecimentoNexus) return;
+          msg.className = "erro";
+          msg.textContent = "Não foi possível consultar o abastecimento: " + erro.message;
+        })
+        .consultarAbastecimentoNexus();
+    }
+
+    function renderizarAbastecimentoNexus() {
+      if (!dadosAbastecimentoNexus) return;
+      const {preparada, cabecalho, registros} = dadosAbastecimentoNexus;
+      const msg = document.getElementById("mensagemAbastecimentoNexus");
+      const lista = document.getElementById("listaAbastecimentoNexus");
+      lista.replaceChildren();
+      msg.className = "";
+      if (!preparada) {
+        msg.textContent = "A aba de consumo ainda não foi inicializada pela Hospedaria.";
+        return;
+      }
+      if (!registros.length) {
+        msg.textContent = "Nenhum registro de consumo ainda. A estrutura está preparada para receber os primeiros dados.";
+        return;
+      }
+      const busca = textoBuscaCadastroNexus(document.getElementById("buscaAbastecimentoNexus").value);
+      const filtrados = registros.filter(linha => !busca ||
+        textoBuscaCadastroNexus(linha[2]).includes(busca) ||
+        textoBuscaCadastroNexus(linha[3]).includes(busca));
+      msg.textContent = filtrados.length + (filtrados.length === 1 ? " registro de consumo." : " registros de consumo.");
+      if (!filtrados.length) {
+        msg.textContent = "Nenhum registro corresponde à pesquisa.";
+        return;
+      }
+      const tabela = document.createElement("table");
+      tabela.className = "abastecimento-tabela";
+      tabela.setAttribute("aria-label", "Registros de consumo da Hospedaria");
+      const thead = document.createElement("thead");
+      const linhaCabecalho = document.createElement("tr");
+      cabecalho.forEach(titulo => {
+        const th = document.createElement("th");
+        th.scope = "col";
+        th.textContent = titulo;
+        linhaCabecalho.appendChild(th);
+      });
+      thead.appendChild(linhaCabecalho);
+      tabela.appendChild(thead);
+      const tbody = document.createElement("tbody");
+      filtrados.forEach(registro => {
+        const linha = document.createElement("tr");
+        cabecalho.forEach((_, i) => {
+          const td = document.createElement("td");
+          td.textContent = registro[i] || "—";
+          linha.appendChild(td);
+        });
+        tbody.appendChild(linha);
+      });
+      tabela.appendChild(tbody);
+      lista.appendChild(tabela);
+    }
+
     function alternarAbaNexus(nome) {
       if ((nome === "quartos" || nome === "total") && !quartosCarregados) carregarQuartosNexus();
       if (nome === "quartos") visaoQuartosNexus = "Global";
       if (nome === "total") visaoQuartosNexus = "Total";
-      const permitidas = ["inicio", "cadastros", "quartos", "total"<? if (administradorNexus) { ?>, "permissoes"<? } ?>];
+      const permitidas = ["inicio", "cadastros", "quartos", "total", "abastecimento"<? if (administradorNexus) { ?>, "permissoes"<? } ?>];
       if (!permitidas.includes(nome)) return;
       document.querySelectorAll(".conteudo-aba").forEach(el => el.classList.remove("ativa"));
       document.querySelectorAll(".aba-nexus").forEach(el => el.classList.toggle("ativa", el.dataset.aba === nome));
       const destino = document.getElementById(
-        nome === "inicio" ? "abaInicio" : nome === "cadastros" ? "abaCadastros" : (nome === "quartos" || nome === "total") ? "abaQuartos" : "abaPermissoes"
+        nome === "inicio" ? "abaInicio" : nome === "cadastros" ? "abaCadastros" : nome === "abastecimento" ? "abaAbastecimento" : (nome === "quartos" || nome === "total") ? "abaQuartos" : "abaPermissoes"
       );
       if (destino) destino.classList.add("ativa");
       if (nome === "quartos" || nome === "total") renderizarQuartosNexus();
       if (nome === "cadastros") carregarCadastrosNexus();
+      if (nome === "abastecimento") carregarAbastecimentoNexus();
     }
 
     <? if (administradorNexus) { ?>
@@ -2281,6 +2392,7 @@ function enviarFeedback() {
       consultar_cadastros: "Consultar cadastros",
       editar_registros: "Editar informações dos registros",
       adicionar_registros: "Adicionar registros manualmente",
+      consultar_abastecimento: "Consultar abastecimento",
       atualizar_status: "Atualizar status"
     };
     function carregarPermissoesNexus() {

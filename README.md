@@ -1,6 +1,6 @@
 # Nexus — ALCE
 
-Sistema de apoio à Hospedaria do Mosteiro da Santa Cruz. O Nexus centraliza as consultas de chegadas, a avaliação de solicitações de hospedagem, a consulta de cadastros de hóspedes, o acompanhamento dos cômodos e a administração de permissões.
+Sistema de apoio à Hospedaria do Mosteiro da Santa Cruz. O Nexus centraliza as consultas de chegadas, a avaliação de solicitações de hospedagem, a consulta de cadastros de hóspedes, o acompanhamento dos cômodos, a consulta do consumo da Hospedaria e a administração de permissões.
 
 **Estado documentado em 30/12/2026:** versão 0.9, conforme a constante `SISTEMA` em `Sistema.gs`. Este documento descreve o código existente na branch `main` e serve como ponto de partida para retomar o desenvolvimento, inclusive em novos chats.
 
@@ -18,7 +18,7 @@ Sistema de apoio à Hospedaria do Mosteiro da Santa Cruz. O Nexus centraliza as 
 | Arquivo | Responsabilidade |
 | --- | --- |
 | [Sistema.gs](Sistema.gs) | Lógica do servidor, consultas, solicitações, quartos, permissões, impressão e utilitários. |
-| [Alce2.html](Alce2.html) | Interface web principal: Início, Cadastros, Quartos, Total e Permissões. |
+| [Alce2.html](Alce2.html) | Interface web principal: Início, Cadastros, Quartos, Total, Abastecimento e Permissões. |
 | [FolhaChegadas.html](FolhaChegadas.html) | Folha de chegadas formatada para impressão em A4. |
 | [Alce.html](Alce.html) | Recurso de imagem legado do ALCE. |
 | [mapa.html](mapa.html) | Protótipo visual e interativo do mapa do Mosteiro. |
@@ -68,6 +68,12 @@ Permissões específicas: Consultar cadastros, Consultar solicitações, Editar 
 - Edição administrativa das informações de cada cômodo, incluindo identificação, ocupação e previsão de saída.
 
 Funções principais: `obterQuartosNexus()`, `renomearComodoNexus()` e `salvarCelaNexus()`.
+
+### Abastecimento
+
+A aba Abastecimento é destinada ao registro e à consulta do consumo de quaisquer itens da Hospedaria, não apenas alimentos. A infraestrutura utiliza a aba `Abastecimento` da mesma planilha do Nexus, inicializada sem dados na primeira consulta pela Hospedaria. O esquema inicial contém: Data inicial, Data final, Item, Categoria, Quantidade, Unidade, Observações e Fonte. É possível registrar um consumo em um dia ou durante um período; não se deve inventar informações ausentes nos dados de origem.
+
+A interface permite consultar e pesquisar por item ou categoria, sem edição ou inclusão manual pelo Nexus. Os lançamentos serão organizados a partir dos dados brutos fornecidos pelo responsável. A consulta requer a permissão Consultar abastecimento. Não são realizadas somas automáticas de quantidades com unidades ou períodos diferentes.
 
 ### Mapa do Mosteiro
 

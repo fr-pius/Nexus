@@ -3030,6 +3030,64 @@ function criarRegistroManualNexus(tipo, esquema, valores, novoStatus) {
  * A identidade vem exclusivamente da sessão Google no servidor.
  * O sufixo "_" impede a chamada direta pelo cliente via google.script.run.
  */
+// ============================================================
+// ABASTECIMENTO DA HOSPEDARIA — CONSULTA DE CONSUMO
+// ============================================================
+const NEXUS_ABASTECIMENTO_ABA = "Abastecimento";
+const NEXUS_ABASTECIMENTO_CABECALHO = [
+  "Data inicial", "Data final", "Item", "Categoria", "Quantidade",
+  "Unidade", "Observações", "Fonte"
+];
+
+function obterAbaAbastecimentoNexus_(planilha, inicializar) {
+  let aba = planilha.getSheetByName(NEXUS_ABASTECIMENTO_ABA);
+  if (aba && aba.getLastRow() > 0) return aba;
+  if (!inicializar) return null;
+
+  // Somente a Hospedaria pode inicializar a infraestrutura.
+  exigirAdminNexus_();
+  const bloqueio = LockService.getScriptLock();
+  bloqueio.waitLock(10000);
+  try {
+    aba = planilha.getSheetByName(NEXUS_ABASTECIMENTO_ABA);
+    if (!aba) aba = planilha.insertSheet(NEXUS_ABASTECIMENTO_ABA);
+    if (aba.getLastRow() === 0) {
+      const total = NEXUS_ABASTECIMENTO_CABECALHO.length;
+      if (aba.getMaxColumns() < total) {
+        aba.insertColumnsAfter(aba.getMaxColumns(), total - aba.getMaxColumns());
+      }
+      aba.getRange(1, 1, 1, total).setValues([NEXUS_ABASTECIMENTO_CABECALHO]);
+      aba.getRange(1, 1, 1, total).setFontWeight("bold");
+      aba.setFrozenRows(1);
+      SpreadsheetApp.flush();
+    }
+    return aba;
+  } finally {
+    bloqueio.releaseLock();
+  }
+}
+
+function consultarAbastecimentoNexus() {
+  const email = exigirPermissaoNexus_("consultar_abastecimento");
+  const planilha = SpreadsheetApp.getActiveSpreadsheet();
+  if (!planilha) throw new Error("A planilha do Nexus não está disponível.");
+  const aba = obterAbaAbastecimentoNexus_(planilha, email === NEXUS_ADMIN_EMAIL);
+  const cabecalho = NEXUS_ABASTECIMENTO_CABECALHO;
+  if (!aba) return {preparada: false, cabecalho: cabecalho, registros: []};
+
+  // Não sobrescreve uma aba preexistente com estrutura diferente.
+  const atual = aba.getRange(1, 1, 1, cabecalho.length).getDisplayValues()[0];
+  if (!cabecalho.every((titulo, i) => String(atual[i] || "").trim() === titulo)) {
+    throw new Error("A estrutura da aba Abastecimento não corresponde ao esquema previsto. Nenhum dado foi alterado.");
+  }
+  const total = aba.getLastRow() - 1;
+  const registros = total > 0
+    ? aba.getRange(2, 1, total, cabecalho.length).getDisplayValues()
+        .filter(linha => linha.some(valor => String(valor || "").trim()))
+    : [];
+  return {preparada: true, cabecalho: cabecalho, registros: registros};
+}
+
 const NEXUS_ADMIN_EMAIL = "hospedaria@mosteirodasantacruz.org.br";
 const NEXUS_OPERACOES_PERMISSAO = [
   "consultar_chegadas",
@@ -3037,6 +3095,7 @@ const NEXUS_OPERACOES_PERMISSAO = [
   "consultar_cadastros",
   "editar_registros",
   "adicionar_registros",
+  "consultar_abastecimento",
   "atualizar_status"
 ];
 
@@ -3089,7 +3148,7 @@ function salvarPermissaoNexus(operacao, emailInformado, autorizado) {
     const ultimaColuna = aba.getLastColumn();
     const cabecalhos = ultimaColuna ? aba.getRange(1,1,1,ultimaColuna).getDisplayValues()[0] : [];
     let idx = cabecalhos.findIndex(h => String(h || "").trim() === op);
-    if (idx < 0 && ["consultar_cadastros", "editar_registros", "adicionar_registros"].includes(op) && autorizado === true) {
+    if (idx < 0 && ["consultar_cadastros", "editar_registros", "adicionar_registros", "consultar_abastecimento"].includes(op) && autorizado === true) {
       // Cria a nova coluna somente na primeira concessão administrativa.
       idx = ultimaColuna;
       if (idx + 1 > aba.getMaxColumns()) aba.insertColumnsAfter(aba.getMaxColumns(), 1);

@@ -75,6 +75,13 @@ A autenticação é delegada ao Google Workspace. O Web App utiliza a configura�
 
 O Nexus mantém permissões por operação e uma administração institucional. As funções `exigirPermissaoNexus_()` e `exigirAdminNexus_()` concentram as verificações de acesso correspondentes.
 
+Regras de acesso aprovadas:
+
+- A consulta de quartos e cômodos é disponível às contas institucionais, sem necessidade de permissão específica. A edição permanece sujeita às permissões administrativas existentes.
+- A administração das permissões permanece sob responsabilidade da Hospedaria.
+- A incorporação da interface principal em outras páginas é permitida, respeitadas as verificações de acesso do Nexus.
+- A geração e a abertura da folha de chegadas para impressão são reservadas aos usuários autorizados a consultar chegadas.
+
 Ao desenvolver novos módulos, conferir as permissões no servidor, e não apenas a visibilidade dos controles na interface. Não introduzir um sistema próprio de senhas ou tokens de login sem uma decisão expressa sobre a arquitetura.
 
 ## 6. Sincronização e publicação
